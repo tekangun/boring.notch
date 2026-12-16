@@ -18,7 +18,8 @@ struct NotchBanner: Identifiable, Equatable {
     var badge: String? = nil
     var appBundleID: String? = nil  // show this app's icon instead of the symbol
     var duration: TimeInterval = 6
-    var openView: NotchViews? = nil // tıklanınca açılacak sekme
+    var openView: NotchViews? = nil // tab to open when there is no action
+    var action: (@MainActor () -> Void)? = nil  // e.g. open the source app
 
     static func == (lhs: NotchBanner, rhs: NotchBanner) -> Bool { lhs.id == rhs.id }
 }

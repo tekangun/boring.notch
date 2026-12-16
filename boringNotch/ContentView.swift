@@ -406,9 +406,13 @@ struct ContentView: View {
                         )
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            if let view = banner.openView { coordinator.currentView = view }
                             bannerCenter.dismissCurrent()
-                            doOpen()
+                            if let action = banner.action {
+                                action()
+                            } else {
+                                if let view = banner.openView { coordinator.currentView = view }
+                                doOpen()
+                            }
                         }
                         .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
                     } else if coordinator.expandingView.type == .battery && coordinator.expandingView.show
@@ -873,6 +877,7 @@ struct ContentView: View {
             
             guard vm.notchState == .closed,
                   !coordinator.sneakPeek.show,
+                  bannerCenter.current == nil,   // let the user click the banner
                   Defaults[.openNotchOnHover] else { return }
             
             hoverTask = Task {
@@ -882,6 +887,7 @@ struct ContentView: View {
                 await MainActor.run {
                     guard self.vm.notchState == .closed,
                           self.isHovering,
+                          self.bannerCenter.current == nil,
                           !self.coordinator.sneakPeek.show else { return }
                     
                     self.doOpen()

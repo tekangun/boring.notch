@@ -25,6 +25,8 @@ struct InboxItem: Identifiable, Equatable {
     var read = false
     var resolveKey: String? = nil // removed automatically when resolved (e.g. permission granted)
     var claudeSessionID: String? = nil
+    var claudeHostBundleID: String? = nil
+    var claudeIsWork = false
 
     static func == (l: InboxItem, r: InboxItem) -> Bool { l.id == r.id && l.read == r.read }
 }
@@ -140,9 +142,10 @@ final class NotchInbox: ObservableObject {
     }
 
     func open(_ item: InboxItem) {
-        if let sid = item.claudeSessionID,
-           let s = ClaudeSessionsManager.shared.sessions.first(where: { $0.id == sid }) {
-            ClaudeSessionsManager.shared.focus(s)
+        if let sid = item.claudeSessionID {
+            let s = ClaudeSessionsManager.shared.sessions.first { $0.id == sid }
+            ClaudeSessionsManager.openClaude(hostBundleID: s?.hostBundleID ?? item.claudeHostBundleID,
+                                             isWork: s?.isWork ?? item.claudeIsWork)
         } else if let bundle = item.bundleID {
             Self.openApp(bundle)
         }
@@ -150,11 +153,7 @@ final class NotchInbox: ObservableObject {
     }
 
     static func openApp(_ bundleID: String) {
-        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-            app.activate()
-        } else if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            NSWorkspace.shared.openApplication(at: url, configuration: .init())
-        }
+        AppOpener.open(bundleID: bundleID)
     }
 
     // MARK: Polling (Dock badges + Notification Center banners via the XPC helper)
@@ -203,7 +202,8 @@ final class NotchInbox: ObservableObject {
                 NotchBannerCenter.shared.show(NotchBanner(
                     key: "badge-\(b.id)", icon: "bell.badge.fill", tint: .red,
                     title: b.title, subtitle: String(localized: "\(b.count) unread"),
-                    appBundleID: b.bundleID, duration: 4, openView: .inbox))
+                    appBundleID: b.bundleID, duration: 4, openView: .inbox,
+                    action: b.bundleID.map { id in { NotchInbox.openApp(id) } }))
             }
         }
         // Badges that disappeared were read elsewhere: forget seen counts

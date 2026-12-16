@@ -184,15 +184,46 @@ final class SmartMediaController: ObservableObject, MediaControllerProtocol {
     var supportsFavorite: Bool { current?.supportsFavorite ?? false }
 
     func setFavorite(_ favorite: Bool) async { await current?.setFavorite(favorite) }
-    func play() async { await commandTarget?.play(); if !hasActiveSource { refreshSoon() } }
+    func play() async {
+        if !hasActiveSource, await startIdlePlayer() { return }
+        await commandTarget?.play()
+    }
+
+    /// When idle and the chosen app (Spotify / Music) isn't running: launch it,
+    /// wait until it can take commands, then send "play" until it plays.
+    /// Returns false when the system default player should be used instead.
+    private func startIdlePlayer() async -> Bool {
+        let choice = Defaults[.idlePlayer].resolved
+        let source: Source
+        let bundle: String
+        switch choice {
+        case .spotify: source = .spotify; bundle = "com.spotify.client"
+        case .appleMusic: source = .music; bundle = "com.apple.Music"
+        default: return false
+        }
+        guard let ctrl = controller(for: source) else { return false }
+
+        if !ctrl.isActive() {
+            let launched = await MainActor.run { AppOpener.open(bundleID: bundle) }
+            guard launched, await AppOpener.waitUntilRunning(bundle) else { return true }
+            // The app needs a moment before its AppleScript dictionary answers.
+            try? await Task.sleep(for: .seconds(2.5))
+        }
+        for _ in 0..<6 {
+            await ctrl.play()
+            try? await Task.sleep(for: .seconds(1.2))
+            await ctrl.updatePlaybackInfo()
+            if entries[source]?.state.isPlaying == true { break }
+        }
+        return true
+    }
     func pause() async { await current?.pause() }
     func seek(to time: Double) async { await current?.seek(to: time) }
     func nextTrack() async { await commandTarget?.nextTrack() }
     func previousTrack() async { await commandTarget?.previousTrack() }
     func togglePlay() async {
-        let idle = !hasActiveSource
+        if !hasActiveSource, await startIdlePlayer() { return }
         await commandTarget?.togglePlay()
-        if idle { refreshSoon() }
     }
     func toggleShuffle() async { await current?.toggleShuffle() }
     func toggleRepeat() async { await current?.toggleRepeat() }

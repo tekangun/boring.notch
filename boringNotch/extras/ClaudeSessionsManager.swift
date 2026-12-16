@@ -300,7 +300,10 @@ final class ClaudeSessionsManager: ObservableObject {
                 detail: detail,
                 badge: s.isWork ? String(localized: "Work") : nil,
                 duration: sticky ? max(base * 3, 20) : base,
-                openView: .claude
+                openView: .claude,
+                action: { [host = s.hostBundleID, work = s.isWork] in
+                    ClaudeSessionsManager.openClaude(hostBundleID: host, isWork: work)
+                }
             )
         )
         if Defaults[.inboxEnabled] {
@@ -309,7 +312,8 @@ final class ClaudeSessionsManager: ObservableObject {
                 sourceName: s.isWork ? String(localized: "Claude (Work)") : String(localized: "Claude"),
                 symbol: "sparkle", tint: .orange,
                 title: "\(s.project) · \(status)", body: detail ?? "",
-                resolveKey: resolvable ? key : nil, claudeSessionID: s.id))
+                resolveKey: resolvable ? key : nil, claudeSessionID: s.id,
+                claudeHostBundleID: s.hostBundleID, claudeIsWork: s.isWork))
         }
         if Defaults[.claudeSound] {
             NSSound(named: sticky ? "Funk" : "Glass")?.play()
@@ -327,10 +331,15 @@ final class ClaudeSessionsManager: ObservableObject {
 
     /// Oturumun çalıştığı uygulamayı (Terminal, iTerm, VS Code...) öne getirir.
     func focus(_ s: ClaudeSession) {
-        guard let bundle = s.hostBundleID,
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
-        else { return }
-        app.activate()
+        Self.openClaude(hostBundleID: s.hostBundleID, isWork: s.isWork)
+    }
+
+    /// The session's terminal/editor if known, otherwise the Claude app for
+    /// that configuration (sessions started from the phone or the desktop app
+    /// have no terminal).
+    static func openClaude(hostBundleID: String?, isWork: Bool) {
+        if let host = hostBundleID, AppOpener.open(bundleID: host) { return }
+        AppOpener.openFirst(isWork ? AppOpener.claudeWorkApps : AppOpener.claudePersonalApps)
     }
 
     private func prune() {

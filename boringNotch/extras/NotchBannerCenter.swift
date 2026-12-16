@@ -1,0 +1,76 @@
+//
+//  NotchBannerCenter.swift
+//  boringNotch (kişisel çatal)
+//
+//  Kapalı çentikte kısa süreli bildirim şeridi (Claude, zamanlayıcı...).
+//
+
+import SwiftUI
+
+struct NotchBanner: Identifiable, Equatable {
+    let id = UUID()
+    var key: String? = nil          // aynı anahtarlı şerit yenisiyle değiştirilir
+    var icon: String
+    var tint: Color
+    var title: String
+    var subtitle: String
+    var detail: String? = nil
+    var badge: String? = nil
+    var duration: TimeInterval = 6
+    var openView: NotchViews? = nil // tıklanınca açılacak sekme
+
+    static func == (lhs: NotchBanner, rhs: NotchBanner) -> Bool { lhs.id == rhs.id }
+}
+
+@MainActor
+final class NotchBannerCenter: ObservableObject {
+    static let shared = NotchBannerCenter()
+
+    @Published private(set) var current: NotchBanner?
+    private var queue: [NotchBanner] = []
+    private var hideTask: Task<Void, Never>?
+
+    private init() {}
+
+    func show(_ banner: NotchBanner) {
+        if let key = banner.key {
+            queue.removeAll { $0.key == key }
+            if current?.key == key {
+                present(banner)
+                return
+            }
+        }
+        if current == nil {
+            present(banner)
+        } else {
+            queue.append(banner)
+            if queue.count > 6 { queue.removeFirst(queue.count - 6) }
+        }
+    }
+
+    func dismiss(key: String) {
+        queue.removeAll { $0.key == key }
+        if current?.key == key { next() }
+    }
+
+    func dismissCurrent() { next() }
+
+    private func present(_ banner: NotchBanner) {
+        hideTask?.cancel()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { current = banner }
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(banner.duration))
+            guard !Task.isCancelled else { return }
+            self?.next()
+        }
+    }
+
+    private func next() {
+        hideTask?.cancel()
+        if queue.isEmpty {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { current = nil }
+        } else {
+            present(queue.removeFirst())
+        }
+    }
+}

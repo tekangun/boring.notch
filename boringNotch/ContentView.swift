@@ -36,6 +36,14 @@ struct ContentView: View {
     @Default(.useMusicVisualizer) var useMusicVisualizer
 
     @Default(.showNotHumanFace) var showNotHumanFace
+    @Default(.showSongTitleInClosedNotch) var showSongTitleInClosedNotch
+    @Default(.showArtistInClosedNotch) var showArtistInClosedNotch
+    @Default(.closedNotchTitleWidth) var closedNotchTitleWidth
+    @Default(.closedTitlePlacement) var closedTitlePlacement
+    @Default(.closedNotchCenterExtra) var closedNotchCenterExtra
+    @Default(.timerShowInClosedNotch) var timerShowInClosedNotch
+    @ObservedObject var bannerCenter = NotchBannerCenter.shared
+    @ObservedObject var timerManager = TimerManager.shared
 
     // Shared interactive spring for movement/resizing to avoid conflicting animations
     private let animationSpring = Animation.interactiveSpring(response: 0.38, dampingFraction: 0.8, blendDuration: 0)
@@ -70,6 +78,11 @@ struct ContentView: View {
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
         {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
+            if showsClosedSongTitle {
+                chinWidth += 2 * (closedNotchTitleWidth + 8)
+            } else if showsCenterSongTitle {
+                chinWidth += closedNotchCenterExtra
+            }
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
             && !vm.hideOnClosed
@@ -77,7 +90,45 @@ struct ContentView: View {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
         }
 
+        if bannerCenter.current != nil && vm.notchState == .closed && !vm.hideOnClosed {
+            chinWidth = max(chinWidth, vm.closedNotchSize.width + 300)
+        }
+
         return chinWidth
+    }
+
+    /// Kapalı çentikte albüm kapağının yanında şarkı adı gösterilecek mi?
+    private var songTitleAllowed: Bool {
+        showSongTitleInClosedNotch
+            && !(coordinator.expandingView.show && coordinator.expandingView.type == .music
+                 && Defaults[.sneakPeekStyles] == .inline)
+    }
+
+    /// Ekranda fiziksel çentik (kamera) var mı?
+    private var screenHasPhysicalNotch: Bool {
+        let screen = vm.screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
+        return (screen?.safeAreaInsets.top ?? 0) > 0
+    }
+
+    private var effectiveTitlePlacement: ClosedTitlePlacement {
+        switch closedTitlePlacement {
+        case .automatic: return screenHasPhysicalNotch ? .sides : .center
+        default: return closedTitlePlacement
+        }
+    }
+
+    /// Şarkı adı kamera çentiğinin yanlarında (alan genişler).
+    private var showsClosedSongTitle: Bool {
+        songTitleAllowed && effectiveTitlePlacement == .sides
+    }
+
+    /// Şarkı adı ortadaki alanda, sığmazsa kayarak (çentiksiz ekranlar).
+    private var showsCenterSongTitle: Bool {
+        songTitleAllowed && effectiveTitlePlacement == .center
+    }
+
+    private var showsClosedTimer: Bool {
+        timerShowInClosedNotch && Defaults[.timerEnabled] && timerManager.anythingRunning
     }
 
     var body: some View {
@@ -242,6 +293,12 @@ struct ContentView: View {
         }
     }
 
+    /// Açıkken içerik genişliği sabit: sekme değişince çentik genişliği değişmez.
+    private var openContentWidth: CGFloat {
+        let side = Defaults[.cornerRadiusScaling] ? cornerRadiusInsets.opened.top : cornerRadiusInsets.opened.bottom
+        return max(200, vm.notchSize.width - 2 * side - 24)
+    }
+
     @ViewBuilder
     func NotchLayout() -> some View {
         VStack(alignment: .leading) {
@@ -257,7 +314,20 @@ struct ContentView: View {
                     .padding(.top, 40)
                     Spacer()
                 } else {
-                    if coordinator.expandingView.type == .battery && coordinator.expandingView.show
+                    if let banner = bannerCenter.current, vm.notchState == .closed && !vm.hideOnClosed {
+                        ClosedNotchBannerView(
+                            banner: banner,
+                            notchWidth: vm.closedNotchSize.width,
+                            height: vm.effectiveClosedNotchHeight
+                        )
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            if let view = banner.openView { coordinator.currentView = view }
+                            bannerCenter.dismissCurrent()
+                            doOpen()
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+                    } else if coordinator.expandingView.type == .battery && coordinator.expandingView.show
                         && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
                     {
                         HStack(spacing: 0) {
@@ -287,9 +357,14 @@ struct ContentView: View {
                       } else if coordinator.sneakPeek.show && Defaults[.inlineHUD] && (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && vm.notchState == .closed {
                           InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(.opacity)
+                      } else if !coordinator.expandingView.show && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed && showsClosedTimer && !songTitleAllowed && timerManager.alternatePhase {
+                          ClosedNotchTimerView(notchWidth: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                              .transition(.opacity)
                       } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
                           MusicLiveActivity()
                               .frame(alignment: .center)
+                      } else if !coordinator.expandingView.show && vm.notchState == .closed && showsClosedTimer && !vm.hideOnClosed {
+                          ClosedNotchTimerView(notchWidth: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
                        } else if vm.notchState == .open {
@@ -349,6 +424,14 @@ struct ContentView: View {
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
                     case .shelf:
                         ShelfView()
+                    case .clipboard:
+                        ClipboardHistoryView()
+                    case .timer:
+                        TimerTabView()
+                    case .notes:
+                        QuickNoteView()
+                    case .claude:
+                        ClaudeSessionsView()
                     }
                 }
                 .transition(
@@ -361,6 +444,7 @@ struct ContentView: View {
                 .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
             }
         }
+        .frame(width: vm.notchState == .open ? openContentWidth : nil, alignment: .leading)
         .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], delegate: GeneralDropTargetDelegate(isTargeted: $vm.generalDropTargeting))
     }
 
@@ -388,6 +472,7 @@ struct ContentView: View {
     @ViewBuilder
     func MusicLiveActivity() -> some View {
         HStack {
+          HStack(spacing: 8) {
             Image(nsImage: musicManager.albumArt)
                 .resizable()
                 .clipped()
@@ -400,6 +485,22 @@ struct ContentView: View {
                     width: max(0, vm.effectiveClosedNotchHeight - 12),
                     height: max(0, vm.effectiveClosedNotchHeight - 12)
                 )
+
+            if showsClosedSongTitle {
+                MarqueeText(
+                    .constant(musicManager.songTitle),
+                    font: .system(size: 12, weight: .semibold),
+                    nsFont: .subheadline,
+                    textColor: Defaults[.playerColorTinting]
+                        ? Color(nsColor: musicManager.avgColor).ensureMinimumBrightness(factor: 0.7)
+                        : .white,
+                    minDuration: 2,
+                    frameWidth: closedNotchTitleWidth
+                )
+                .frame(width: closedNotchTitleWidth, height: 16)
+                .transition(.opacity)
+            }
+          }
 
             Rectangle()
                 .fill(.black)
@@ -439,6 +540,52 @@ struct ContentView: View {
                         }
                     }
                 )
+                .overlay {
+                    if showsCenterSongTitle {
+                        let centerWidth = vm.closedNotchSize.width - cornerRadiusInsets.closed.top + closedNotchCenterExtra
+                        let timerFits = centerWidth >= 200
+                        if showsClosedTimer && (timerFits || timerManager.alternatePhase) {
+                            HStack(spacing: 6) {
+                                if timerFits {
+                                    MarqueeText(
+                                        .constant(musicManager.songTitle),
+                                        font: .system(size: 12, weight: .semibold),
+                                        nsFont: .subheadline,
+                                        textColor: Defaults[.playerColorTinting]
+                                            ? Color(nsColor: musicManager.avgColor).ensureMinimumBrightness(factor: 0.7)
+                                            : .white,
+                                        minDuration: 2,
+                                        frameWidth: max(40, centerWidth - 12 - 76)
+                                    )
+                                    .frame(width: max(40, centerWidth - 12 - 76), height: 16)
+                                }
+                                Label(timerManager.closedDisplayText, systemImage: timerManager.countdownRunning ? "timer" : "stopwatch")
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.orange)
+                                    .lineLimit(1)
+                                    .frame(width: timerFits ? 70 : max(40, centerWidth - 12))
+                            }
+                            .transition(.opacity)
+                        } else {
+                        MarqueeText(
+                            .constant(showArtistInClosedNotch && !musicManager.artistName.isEmpty
+                                      ? musicManager.songTitle + " · " + musicManager.artistName
+                                      : musicManager.songTitle),
+                            font: .system(size: 12, weight: .semibold),
+                            nsFont: .subheadline,
+                            textColor: Defaults[.playerColorTinting]
+                                ? Color(nsColor: musicManager.avgColor).ensureMinimumBrightness(factor: 0.7)
+                                : .white,
+                            minDuration: 2,
+                            frameWidth: max(40, centerWidth - 12)
+                        )
+                        .frame(width: max(40, centerWidth - 12), height: 16)
+                        .transition(.opacity)
+                        }
+                    }
+                }
+                .animation(.easeInOut(duration: 0.35), value: timerManager.alternatePhase)
                 .frame(
                     width: (coordinator.expandingView.show
                         && coordinator.expandingView.type == .music
@@ -446,8 +593,27 @@ struct ContentView: View {
                         ? 380
                         : vm.closedNotchSize.width
                             + -cornerRadiusInsets.closed.top
+                            + (showsCenterSongTitle ? closedNotchCenterExtra : 0)
                 )
 
+          HStack(spacing: 8) {
+            if showsClosedSongTitle && showsClosedTimer {
+                Label(timerManager.closedDisplayText, systemImage: timerManager.countdownRunning ? "timer" : "stopwatch")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+                    .frame(width: closedNotchTitleWidth, alignment: .trailing)
+                    .transition(.opacity)
+            } else if showsClosedSongTitle {
+                Text(showArtistInClosedNotch ? musicManager.artistName : "")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.gray)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: closedNotchTitleWidth, alignment: .trailing)
+                    .transition(.opacity)
+            }
             HStack {
                 if useMusicVisualizer {
                     Rectangle()
@@ -479,6 +645,7 @@ struct ContentView: View {
                 ),
                 alignment: .center
             )
+          }
         }
         .frame(
             height: vm.effectiveClosedNotchHeight,

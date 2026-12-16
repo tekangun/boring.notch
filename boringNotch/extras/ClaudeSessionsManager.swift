@@ -1,0 +1,382 @@
+//
+//  ClaudeSessionsManager.swift
+//  boringNotch (kişisel çatal)
+//
+//  Mac'teki tüm Claude Code oturumlarının hook olaylarını yerel bir HTTP
+//  ucundan (127.0.0.1:<port>/claude) dinler. Her oturum session_id ile ayrı
+//  izlenir; izin istekleri ve biten işler çentikte bildirim olarak görünür.
+//
+//  Hook betiği: ~/Developer/bin/notch-claude-hook (depoda scripts/ altında).
+//
+
+import AppKit
+import Combine
+import Defaults
+import Network
+import SwiftUI
+
+struct ClaudeSession: Identifiable, Equatable {
+    enum State: Equatable {
+        case working
+        case waitingPermission(tool: String, detail: String)
+        case waitingInput(message: String)
+        case done(summary: String)
+    }
+
+    let id: String            // session_id
+    var cwd: String
+    var profile: String       // "Kişisel" / "İş"
+    var hostBundleID: String?
+    var state: State
+    var updated: Date
+    var started: Date
+
+    var project: String {
+        let name = (cwd as NSString).lastPathComponent
+        return name.isEmpty ? "Claude" : name
+    }
+
+    var needsAttention: Bool {
+        switch state {
+        case .waitingPermission, .waitingInput: return true
+        default: return false
+        }
+    }
+}
+
+@MainActor
+final class ClaudeSessionsManager: ObservableObject {
+    static let shared = ClaudeSessionsManager()
+
+    @Published private(set) var sessions: [ClaudeSession] = []
+    @Published private(set) var listening = false
+    @Published private(set) var listenerError: String?
+
+    private var listener: NWListener?
+    private var cancellables = Set<AnyCancellable>()
+    private var pruneTimer: Timer?
+
+    private init() {
+        Defaults.publisher(.claudeEnabled)
+            .sink { [weak self] change in
+                guard let self else { return }
+                if change.newValue { self.start() } else { self.stop() }
+            }
+            .store(in: &cancellables)
+        Defaults.publisher(.claudePort, options: [])
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, Defaults[.claudeEnabled] else { return }
+                self.stop(); self.start()
+            }
+            .store(in: &cancellables)
+    }
+
+    var attentionCount: Int { sessions.filter(\.needsAttention).count }
+    var workingCount: Int { sessions.filter { $0.state == .working }.count }
+
+    var sortedSessions: [ClaudeSession] {
+        sessions.sorted { a, b in
+            if a.needsAttention != b.needsAttention { return a.needsAttention }
+            return a.updated > b.updated
+        }
+    }
+
+    // MARK: Dinleyici
+
+    func start() {
+        guard listener == nil else { return }
+        let portValue = UInt16(clamping: Defaults[.claudePort])
+        guard let port = NWEndpoint.Port(rawValue: portValue) else { return }
+        do {
+            let params = NWParameters.tcp
+            params.allowLocalEndpointReuse = true
+            params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: port)
+            let l = try NWListener(using: params)
+            l.stateUpdateHandler = { [weak self] state in
+                Task { @MainActor in
+                    switch state {
+                    case .ready:
+                        self?.listening = true
+                        self?.listenerError = nil
+                    case .failed(let err):
+                        self?.listening = false
+                        self?.listenerError = "Port \(portValue) açılamadı: \(err.localizedDescription)"
+                        self?.listener?.cancel()
+                        self?.listener = nil
+                    case .cancelled:
+                        self?.listening = false
+                    default: break
+                    }
+                }
+            }
+            l.newConnectionHandler = { conn in
+                Self.handle(conn)
+            }
+            l.start(queue: .global(qos: .utility))
+            listener = l
+        } catch {
+            listenerError = "Dinleyici başlatılamadı: \(error.localizedDescription)"
+        }
+
+        pruneTimer?.invalidate()
+        pruneTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.prune() }
+        }
+    }
+
+    func stop() {
+        listener?.cancel()
+        listener = nil
+        listening = false
+        pruneTimer?.invalidate()
+        pruneTimer = nil
+    }
+
+    nonisolated private static func handle(_ conn: NWConnection) {
+        conn.start(queue: .global(qos: .utility))
+        receive(conn, buffer: Data())
+    }
+
+    nonisolated private static func receive(_ conn: NWConnection, buffer: Data) {
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { data, _, isComplete, error in
+            var buf = buffer
+            if let data { buf.append(data) }
+
+            if let request = HTTPRequest.parse(buf) {
+                if request.method == "GET" && request.path.hasPrefix("/status") {
+                    Task { @MainActor in
+                        let body = ClaudeSessionsManager.shared.statusJSON()
+                        respond(conn, status: "200 OK", body: body)
+                    }
+                    return
+                }
+                respond(conn, status: "204 No Content")
+                Task { @MainActor in
+                    ClaudeSessionsManager.shared.ingest(request)
+                }
+                return
+            }
+            if isComplete || error != nil || buf.count > 2 * 1024 * 1024 {
+                respond(conn, status: "400 Bad Request")
+                return
+            }
+            receive(conn, buffer: buf)
+        }
+    }
+
+    nonisolated private static func respond(_ conn: NWConnection, status: String, body: Data = Data()) {
+        var resp = Data("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+        resp.append(body)
+        conn.send(content: resp, completion: .contentProcessed { _ in conn.cancel() })
+    }
+
+    /// Yerel durum özeti (test/teşhis için).
+    func statusJSON() -> Data {
+        let list: [[String: Any]] = sortedSessions.map { s in
+            let state: String
+            switch s.state {
+            case .working: state = "working"
+            case .waitingPermission: state = "permission"
+            case .waitingInput: state = "input"
+            case .done: state = "done"
+            }
+            return ["project": s.project, "profile": s.profile, "state": state,
+                    "host": s.hostBundleID ?? ""]
+        }
+        var obj: [String: Any] = ["sessions": list]
+        if let b = NotchBannerCenter.shared.current {
+            obj["banner"] = ["title": b.title, "subtitle": b.subtitle, "detail": b.detail ?? ""]
+        }
+        return (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? Data("{}".utf8)
+    }
+
+    // MARK: Olay işleme
+
+    private func ingest(_ req: HTTPRequest) {
+        guard req.path.hasPrefix("/claude"),
+              let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
+              let sessionID = obj["session_id"] as? String,
+              let event = obj["hook_event_name"] as? String
+        else { return }
+
+        let cwd = obj["cwd"] as? String ?? ""
+        let configDir = req.headers["x-claude-config-dir"] ?? ""
+        let profile = configDir.contains("claude-is") ? "İş" : "Kişisel"
+        let host = req.headers["x-host-bundle"].flatMap { $0.isEmpty ? nil : $0 }
+
+        var session = sessions.first { $0.id == sessionID }
+            ?? ClaudeSession(id: sessionID, cwd: cwd, profile: profile, hostBundleID: host,
+                             state: .working, updated: Date(), started: Date())
+        if !cwd.isEmpty { session.cwd = cwd }
+        if host != nil { session.hostBundleID = host }
+        session.profile = profile
+        session.updated = Date()
+
+        let key = "claude-\(sessionID)"
+        let previous = session.state
+
+        switch event {
+        case "SessionEnd":
+            sessions.removeAll { $0.id == sessionID }
+            NotchBannerCenter.shared.dismiss(key: key)
+            return
+
+        case "UserPromptSubmit", "PostToolUse", "PreToolUse", "SessionStart":
+            session.state = .working
+            if previous != .working { NotchBannerCenter.shared.dismiss(key: key) }
+
+        case "PermissionRequest":
+            let tool = obj["tool_name"] as? String ?? "Araç"
+            let detail = Self.describe(tool: tool, input: obj["tool_input"] as? [String: Any])
+            session.state = .waitingPermission(tool: tool, detail: detail)
+            if Defaults[.claudeNotifyPermission] {
+                announce(session, key: key, icon: "hand.raised.fill", tint: .orange,
+                         status: "İzin istiyor", detail: "\(tool): \(detail)", sticky: true)
+            }
+
+        case "Notification":
+            let type = obj["notification_type"] as? String ?? ""
+            let message = obj["message"] as? String ?? ""
+            if type == "permission_prompt" || message.localizedCaseInsensitiveContains("permission") {
+                // PermissionRequest zaten bildirdiyse tekrar etme
+                if case .waitingPermission = session.state { break }
+                session.state = .waitingPermission(tool: "İzin", detail: message)
+                if Defaults[.claudeNotifyPermission] {
+                    announce(session, key: key, icon: "hand.raised.fill", tint: .orange,
+                             status: "İzin istiyor", detail: message, sticky: true)
+                }
+            } else if type == "idle_prompt" {
+                if case .done = session.state {} else {
+                    session.state = .waitingInput(message: message)
+                }
+                if Defaults[.claudeNotifyIdle] {
+                    announce(session, key: key, icon: "ellipsis.bubble.fill", tint: .yellow,
+                             status: "Yanıt bekliyor", detail: message, sticky: false)
+                }
+            } else if !message.isEmpty {
+                session.state = .waitingInput(message: message)
+                if Defaults[.claudeNotifyIdle] {
+                    announce(session, key: key, icon: "bell.fill", tint: .yellow,
+                             status: "Bildirim", detail: message, sticky: false)
+                }
+            }
+
+        case "Stop":
+            let summary = Self.clean(obj["last_assistant_message"] as? String ?? "")
+            session.state = .done(summary: summary)
+            if Defaults[.claudeNotifyDone] {
+                announce(session, key: key, icon: "checkmark.circle.fill", tint: .green,
+                         status: "Bitti", detail: summary.isEmpty ? nil : summary, sticky: false)
+            } else {
+                NotchBannerCenter.shared.dismiss(key: key)
+            }
+
+        default:
+            break
+        }
+
+        if let idx = sessions.firstIndex(where: { $0.id == sessionID }) {
+            sessions[idx] = session
+        } else {
+            sessions.append(session)
+        }
+    }
+
+    private func announce(_ s: ClaudeSession, key: String, icon: String, tint: Color,
+                          status: String, detail: String?, sticky: Bool) {
+        let base = Defaults[.claudeBannerSeconds]
+        NotchBannerCenter.shared.show(
+            NotchBanner(
+                key: key,
+                icon: icon,
+                tint: tint,
+                title: s.project,
+                subtitle: status,
+                detail: detail,
+                badge: s.profile == "İş" ? "İş" : nil,
+                duration: sticky ? max(base * 3, 20) : base,
+                openView: .claude
+            )
+        )
+        if Defaults[.claudeSound] {
+            NSSound(named: sticky ? "Funk" : "Glass")?.play()
+        }
+    }
+
+    func clearFinished() {
+        sessions.removeAll { if case .done = $0.state { return true } else { return false } }
+    }
+
+    func remove(_ s: ClaudeSession) {
+        sessions.removeAll { $0.id == s.id }
+        NotchBannerCenter.shared.dismiss(key: "claude-\(s.id)")
+    }
+
+    /// Oturumun çalıştığı uygulamayı (Terminal, iTerm, VS Code...) öne getirir.
+    func focus(_ s: ClaudeSession) {
+        guard let bundle = s.hostBundleID,
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
+        else { return }
+        app.activate()
+    }
+
+    private func prune() {
+        let cutoff = Date().addingTimeInterval(-12 * 3600)
+        sessions.removeAll { $0.updated < cutoff }
+    }
+
+    // MARK: Yardımcılar
+
+    private static func describe(tool: String, input: [String: Any]?) -> String {
+        guard let input else { return "" }
+        for key in ["command", "file_path", "url", "pattern", "path", "query", "description", "prompt"] {
+            if let v = input[key] as? String, !v.isEmpty {
+                if key == "file_path" || key == "path" { return (v as NSString).lastPathComponent }
+                return clean(v)
+            }
+        }
+        if let first = input.values.compactMap({ $0 as? String }).first { return clean(first) }
+        return ""
+    }
+
+    private static func clean(_ s: String) -> String {
+        let flat = s.replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "  ", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return flat.count > 220 ? String(flat.prefix(220)) + "…" : flat
+    }
+}
+
+// MARK: - Basit HTTP ayrıştırıcı
+
+struct HTTPRequest {
+    let method: String
+    let path: String
+    let headers: [String: String]
+    let body: Data
+
+    /// Tam bir istek geldiyse döndürür, eksikse nil.
+    static func parse(_ data: Data) -> HTTPRequest? {
+        let sep = Data("\r\n\r\n".utf8)
+        guard let range = data.range(of: sep),
+              let head = String(data: data[..<range.lowerBound], encoding: .utf8)
+        else { return nil }
+        var lines = head.components(separatedBy: "\r\n")
+        let requestLine = lines.removeFirst().split(separator: " ")
+        guard requestLine.count >= 2 else { return nil }
+        var headers: [String: String] = [:]
+        for line in lines {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            let k = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+            let v = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            headers[k] = v
+        }
+        let length = Int(headers["content-length"] ?? "0") ?? 0
+        let bodyStart = range.upperBound
+        guard data.count - bodyStart >= length else { return nil }
+        let body = data.subdata(in: bodyStart..<(bodyStart + length))
+        return HTTPRequest(method: String(requestLine[0]), path: String(requestLine[1]),
+                           headers: headers, body: body)
+    }
+}

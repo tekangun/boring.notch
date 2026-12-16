@@ -22,7 +22,7 @@ struct DynamicNotchApp: App {
 
     init() {
         updaterController = SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+            startingUpdater: false /* kişisel çatal: upstream güncellemesi kapalı */, updaterDelegate: nil, userDriverDelegate: nil)
 
         // Initialize the settings window controller with the updater controller
         SettingsWindowController.shared.setUpdaterController(updaterController)
@@ -280,6 +280,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Kişisel çatal: ek özellik servislerini başlat
+        _ = WeatherManager.shared
+        _ = ClipboardHistoryManager.shared
+        _ = ClaudeSessionsManager.shared
 
         NotificationCenter.default.addObserver(
             self,

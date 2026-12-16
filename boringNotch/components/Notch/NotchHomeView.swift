@@ -443,9 +443,15 @@ struct NotchHomeView: View {
         HStack(alignment: .top, spacing: (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15) {
             MusicPlayerView(albumArtNamespace: albumArtNamespace)
 
+            if Defaults[.weatherEnabled] && Defaults[.weatherInHome] {
+                WeatherHomeCard()
+                    .frame(width: 112)
+                    .transition(.opacity)
+            }
+
             if Defaults[.showCalendar] {
                 CalendarView()
-                    .frame(width: shouldShowCamera ? 170 : 215)
+                    .frame(width: (shouldShowCamera || (Defaults[.weatherEnabled] && Defaults[.weatherInHome])) ? 170 : 215)
                     .onHover { isHovering in
                         vm.isHoveringCalendar = isHovering
                     }

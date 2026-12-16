@@ -1,0 +1,16 @@
+#!/bin/sh
+# notch-claude-hook: Claude Code hook olayını Boring Notch'a (kişisel çatal) iletir.
+# stdin'deki hook JSON'unu 127.0.0.1:$BORING_NOTCH_PORT/claude adresine gönderir.
+# Engellemez, karar vermez, çıktı üretmez; uygulama kapalıysa sessizce geçer.
+PORT="${BORING_NOTCH_PORT:-48765}"
+TMP=$(mktemp -t notchhook) || exit 0
+cat > "$TMP"
+(
+  /usr/bin/curl -s --noproxy 127.0.0.1 --max-time 2 -o /dev/null -X POST \
+    -H "Content-Type: application/json" \
+    -H "X-Claude-Config-Dir: ${CLAUDE_CONFIG_DIR:-$HOME/.claude}" \
+    -H "X-Host-Bundle: ${__CFBundleIdentifier:-}" \
+    --data-binary "@$TMP" "http://127.0.0.1:$PORT/claude"
+  rm -f "$TMP"
+) >/dev/null 2>&1 &
+exit 0

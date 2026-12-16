@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Defaults
 
 struct TabModel: Identifiable {
     let id = UUID()
@@ -16,22 +17,52 @@ struct TabModel: Identifiable {
 
 let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf)
+    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
+    TabModel(label: "Pano", icon: "list.clipboard.fill", view: .clipboard),
+    TabModel(label: "Zamanlayıcı", icon: "timer", view: .timer),
+    TabModel(label: "Not", icon: "note.text", view: .notes),
+    TabModel(label: "Claude", icon: "sparkle", view: .claude),
 ]
+
+/// Ayarlarda açık olan sekmeler.
+@MainActor
+func visibleTabs() -> [TabModel] {
+    tabs.filter { tab in
+        switch tab.view {
+        case .home: return true
+        case .shelf: return Defaults[.boringShelf]
+        case .clipboard: return Defaults[.clipboardEnabled]
+        case .timer: return Defaults[.timerEnabled]
+        case .notes: return Defaults[.notesEnabled]
+        case .claude: return Defaults[.claudeEnabled]
+        }
+    }
+}
+
+@MainActor
+var hasExtraTabs: Bool { visibleTabs().count > 2 || (visibleTabs().count == 2 && !Defaults[.boringShelf]) }
 
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @ObservedObject var claude = ClaudeSessionsManager.shared
     @Namespace var animation
     var body: some View {
+        let shown = visibleTabs()
         HStack(spacing: 0) {
-            ForEach(tabs) { tab in
-                    TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
+            ForEach(shown) { tab in
+                    TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view, compact: shown.count > 3) {
                         withAnimation(.smooth) {
                             coordinator.currentView = tab.view
                         }
                     }
                     .frame(height: 26)
                     .foregroundStyle(tab.view == coordinator.currentView ? .white : .gray)
+                    .overlay(alignment: .topTrailing) {
+                        if tab.view == .claude && claude.attentionCount > 0 {
+                            Circle().fill(Color.orange).frame(width: 6, height: 6).offset(x: -6, y: 3)
+                        }
+                    }
+                    .help(tab.label)
                     .background {
                         if tab.view == coordinator.currentView {
                             Capsule()

@@ -13,8 +13,27 @@ let downloadSneakSize: CGSize = .init(width: 65, height: 1)
 let batterySneakSize: CGSize = .init(width: 160, height: 1)
 
 let shadowPadding: CGFloat = 20
-let openNotchSize: CGSize = .init(width: 640, height: 190)
-let windowSize: CGSize = .init(width: openNotchSize.width, height: openNotchSize.height + shadowPadding)
+// Kişisel çatal: açık çentik genişliği ayarlanabilir (otomatik: kamera çentiğine göre).
+let maxOpenNotchWidth: CGFloat = 640
+let openNotchHeight: CGFloat = 190
+
+/// Ekrana göre açık çentik boyutu.
+@MainActor func openNotchSizeFor(screenUUID: String?) -> CGSize {
+    let width: CGFloat
+    switch Defaults[.openNotchWidthMode] {
+    case .custom:
+        width = Defaults[.openNotchWidth]
+    case .automatic:
+        let screen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
+        let hasCameraNotch = (screen?.safeAreaInsets.top ?? 0) > 0
+        width = hasCameraNotch ? Defaults[.openNotchWidthWithCamera] : Defaults[.openNotchWidthNoCamera]
+    }
+    return CGSize(width: min(max(width, 440), maxOpenNotchWidth), height: openNotchHeight)
+}
+
+@MainActor var openNotchSize: CGSize { openNotchSizeFor(screenUUID: nil) }
+
+let windowSize: CGSize = .init(width: maxOpenNotchWidth, height: openNotchHeight + shadowPadding)
 let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
 
 enum MusicPlayerImageSizes {

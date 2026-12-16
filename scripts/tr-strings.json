@@ -22,7 +22,6 @@
  "Also show the artist": "Sanatçıyı da göster",
  "Auto-hide": "Otomatik gizleme",
  "Auto-hide when idle": "Boştayken otomatik gizle",
- "Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit.": "Otomatik: kamera çentikli ekranda (MacBook) şarkı adı çentiğin yanlarına taşar; çentiksiz ekranda (Mac mini + monitör) ortada gösterilir, sığmazsa kayar.",
  "Banner duration": "Şerit süresi",
  "Capture banners from every app": "Tüm uygulamaların bildirimlerini yakala",
  "Capture notification banners (title and text)": "Bildirim şeritlerini yakala (başlık ve metin)",
@@ -143,5 +142,9 @@
  "Snow grains": "Kar taneleri",
  "Snow showers": "Kar sağanağı",
  "Thunderstorm": "Gök gürültülü",
- "Thunderstorm with hail": "Dolu ve fırtına"
+ "Thunderstorm with hail": "Dolu ve fırtına",
+ "Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit. The idle play button setting applies to the Smart media source.": "Otomatik: kamera çentikli ekranda (MacBook) şarkı adı çentiğin yanlarına taşar; çentiksiz ekranda (Mac mini + monitör) ortada gösterilir, sığmazsa kayar. Boştaki oynat tuşu ayarı Akıllı medya kaynağında geçerlidir.",
+ "Automatic (Spotify if installed)": "Otomatik (kuruluysa Spotify)",
+ "System default (last player)": "Sistem varsayılanı (son oynatıcı)",
+ "Play button when idle opens": "Boştayken oynat tuşu şunu açsın"
 }

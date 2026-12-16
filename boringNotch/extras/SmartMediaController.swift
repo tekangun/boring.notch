@@ -11,6 +11,7 @@
 
 import AppKit
 import Combine
+import Defaults
 import Foundation
 
 /// Secondary sources for the closed-notch card carousel.
@@ -81,6 +82,30 @@ final class SmartMediaController: ObservableObject, MediaControllerProtocol {
 
     private var current: (any MediaControllerProtocol)? {
         primary.flatMap { controller(for: $0) } ?? nowPlaying ?? spotify
+    }
+
+    /// Something with a track is known (playing or paused).
+    private var hasActiveSource: Bool {
+        guard let p = primary, let e = entries[p] else { return false }
+        return !e.state.title.isEmpty
+    }
+
+    /// When idle, play/next/previous go to the app chosen in Settings
+    /// (Spotify by default when installed) instead of the system's last player.
+    private var commandTarget: (any MediaControllerProtocol)? {
+        if hasActiveSource { return current }
+        switch Defaults[.idlePlayer].resolved {
+        case .spotify: return spotify
+        case .appleMusic: return music
+        case .system, .automatic: return nowPlaying ?? music
+        }
+    }
+
+    private func refreshSoon() {
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            await self.updatePlaybackInfo()
+        }
     }
 
     private func poll() {
@@ -159,12 +184,16 @@ final class SmartMediaController: ObservableObject, MediaControllerProtocol {
     var supportsFavorite: Bool { current?.supportsFavorite ?? false }
 
     func setFavorite(_ favorite: Bool) async { await current?.setFavorite(favorite) }
-    func play() async { await current?.play() }
+    func play() async { await commandTarget?.play(); if !hasActiveSource { refreshSoon() } }
     func pause() async { await current?.pause() }
     func seek(to time: Double) async { await current?.seek(to: time) }
-    func nextTrack() async { await current?.nextTrack() }
-    func previousTrack() async { await current?.previousTrack() }
-    func togglePlay() async { await current?.togglePlay() }
+    func nextTrack() async { await commandTarget?.nextTrack() }
+    func previousTrack() async { await commandTarget?.previousTrack() }
+    func togglePlay() async {
+        let idle = !hasActiveSource
+        await commandTarget?.togglePlay()
+        if idle { refreshSoon() }
+    }
     func toggleShuffle() async { await current?.toggleShuffle() }
     func toggleRepeat() async { await current?.toggleRepeat() }
     func setVolume(_ level: Double) async { await current?.setVolume(level) }

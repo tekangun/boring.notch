@@ -6,6 +6,7 @@
 //
 
 import Defaults
+import AppKit
 import Foundation
 
 enum TemperatureUnit: String, CaseIterable, Identifiable, Defaults.Serializable {
@@ -40,6 +41,33 @@ enum AutoHideStyle: String, CaseIterable, Identifiable, Defaults.Serializable {
     }
 }
 
+/// Which app the play button starts when nothing is playing.
+enum IdlePlayer: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case automatic
+    case spotify
+    case appleMusic
+    case system
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .automatic: return String(localized: "Automatic (Spotify if installed)")
+        case .spotify: return "Spotify"
+        case .appleMusic: return "Apple Music"
+        case .system: return String(localized: "System default (last player)")
+        }
+    }
+
+    static var spotifyInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client") != nil
+    }
+
+    /// The concrete choice after resolving `.automatic`.
+    var resolved: IdlePlayer {
+        guard self == .automatic else { return self }
+        return Self.spotifyInstalled ? .spotify : .appleMusic
+    }
+}
+
 /// Where the song title goes in the closed notch.
 enum ClosedTitlePlacement: String, CaseIterable, Identifiable, Defaults.Serializable {
     case automatic
@@ -62,6 +90,8 @@ extension Defaults.Keys {
     static let closedNotchTitleWidth = Key<CGFloat>("closedNotchTitleWidth", default: 120)
     static let closedTitlePlacement = Key<ClosedTitlePlacement>("closedTitlePlacement2", default: .automatic)
     static let closedNotchCenterExtra = Key<CGFloat>("closedNotchCenterExtra", default: 60)
+
+    static let idlePlayer = Key<IdlePlayer>("idlePlayer", default: .automatic)
 
     // MARK: Auto hide
     static let autoHideWhenIdle = Key<Bool>("autoHideWhenIdle", default: true)

@@ -11,6 +11,7 @@ struct ExtrasSettings: View {
     @Default(.closedNotchTitleWidth) var titleWidth
     @Default(.closedTitlePlacement) var placement
     @Default(.closedNotchCenterExtra) var centerExtra
+    @Default(.idlePlayer) var idlePlayer
 
     @Default(.autoHideWhenIdle) var autoHideWhenIdle
     @Default(.autoHideDelay) var autoHideDelay
@@ -135,10 +136,13 @@ struct ExtrasSettings: View {
                     .disabled(!showSongTitle || placement == .center)
                 slider("Widen the middle area", $centerExtra, 0...240)
                     .disabled(!showSongTitle || placement == .sides)
+                Picker("Play button when idle opens", selection: $idlePlayer) {
+                    ForEach(IdlePlayer.allCases) { Text($0.label).tag($0) }
+                }
             } header: {
                 Text("Music")
             } footer: {
-                Text("Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit.")
+                Text("Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit. The idle play button setting applies to the Smart media source.")
             }
 
             // Notifications

@@ -25064,6 +25064,46 @@
           }
         }
       }
+    },
+    "Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit. The idle play button setting applies to the Smart media source." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik: kamera çentikli ekranda (MacBook) şarkı adı çentiğin yanlarına taşar; çentiksiz ekranda (Mac mini + monitör) ortada gösterilir, sığmazsa kayar. Boştaki oynat tuşu ayarı Akıllı medya kaynağında geçerlidir."
+          }
+        }
+      }
+    },
+    "Automatic (Spotify if installed)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik (kuruluysa Spotify)"
+          }
+        }
+      }
+    },
+    "System default (last player)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistem varsayılanı (son oynatıcı)"
+          }
+        }
+      }
+    },
+    "Play button when idle opens" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boştayken oynat tuşu şunu açsın"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

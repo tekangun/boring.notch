@@ -43,6 +43,15 @@ struct ContentView: View {
     @Default(.closedNotchCenterExtra) var closedNotchCenterExtra
     @Default(.timerShowInClosedNotch) var timerShowInClosedNotch
     @ObservedObject var bannerCenter = NotchBannerCenter.shared
+    @Default(.autoHideWhenIdle) var autoHideWhenIdle
+    @Default(.autoHideDelay) var autoHideDelay
+    @Default(.autoHideOnlyWithoutCamera) var autoHideOnlyWithoutCamera
+    @Default(.autoHideStyle) var autoHideStyle
+    @Default(.autoHideFadeOpacity) var autoHideFadeOpacity
+    @Default(.inboxEnabled) var inboxEnabled
+    @ObservedObject var inbox = NotchInbox.shared
+    @State private var idleHidden = false
+    @State private var idleHideTask: Task<Void, Never>?
     @ObservedObject var timerManager = TimerManager.shared
 
     // Shared interactive spring for movement/resizing to avoid conflicting animations
@@ -102,6 +111,76 @@ struct ContentView: View {
         showSongTitleInClosedNotch
             && !(coordinator.expandingView.show && coordinator.expandingView.type == .music
                  && Defaults[.sneakPeekStyles] == .inline)
+    }
+
+    /// Çentikte gösterilecek etkin bir şey var mı? (yoksa otomatik gizlenir)
+    private var hasActiveContent: Bool {
+        if vm.notchState == .open || isHovering || coordinator.helloAnimationRunning { return true }
+        if bannerCenter.current != nil || coordinator.sneakPeek.show || coordinator.expandingView.show { return true }
+        if coordinator.musicLiveActivityEnabled && (musicManager.isPlaying || !musicManager.isPlayerIdle) { return true }
+        if showsClosedTimer { return true }
+        if vm.dragDetectorTargeting || vm.generalDropTargeting { return true }
+        if showsInboxCount { return true }
+        return false
+    }
+
+    @ObservedObject var mediaHub = MediaSourcesHub.shared
+
+    private var centerAreaWidth: CGFloat {
+        vm.closedNotchSize.width - cornerRadiusInsets.closed.top + closedNotchCenterExtra
+    }
+
+    /// The running timer can sit next to the song (right side or wide middle area).
+    private var timerFitsInline: Bool {
+        if showsClosedSongTitle { return true }
+        if showsCenterSongTitle { return centerAreaWidth >= 200 }
+        return false
+    }
+
+    enum ClosedCard: Equatable {
+        case music
+        case media(PlaybackState)
+        case timer
+    }
+
+    /// Cards that rotate in the closed notch: main music first, then other
+    /// playing media and a timer that doesn't fit next to the song.
+    private var closedCards: [ClosedCard] {
+        var cards: [ClosedCard] = [.music]
+        for m in mediaHub.secondary.prefix(2) { cards.append(.media(m)) }
+        if showsClosedTimer && !timerFitsInline { cards.append(.timer) }
+        return cards
+    }
+
+    /// Main card stays 8 s, others 4 s each.
+    private func carouselIndex(at date: Date, count: Int) -> Int {
+        guard count > 1 else { return 0 }
+        let main = 8.0, other = 4.0
+        let cycle = main + other * Double(count - 1)
+        let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+        return t < main ? 0 : min(count - 1, 1 + Int((t - main) / other))
+    }
+
+    /// Unread notifications accumulate on the right side of the closed notch.
+    private var showsInboxCount: Bool {
+        inboxEnabled && inbox.totalUnread > 0
+    }
+
+    private var autoHideApplies: Bool {
+        autoHideWhenIdle && !(autoHideOnlyWithoutCamera && screenHasPhysicalNotch)
+    }
+
+    private func updateIdleHidden() {
+        idleHideTask?.cancel()
+        if hasActiveContent || !autoHideApplies {
+            if idleHidden { withAnimation(.easeOut(duration: 0.25)) { idleHidden = false } }
+            return
+        }
+        idleHideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(autoHideDelay))
+            guard !Task.isCancelled, !hasActiveContent, autoHideApplies else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { idleHidden = true }
+        }
     }
 
     /// Ekranda fiziksel çentik (kamera) var mı?
@@ -169,6 +248,11 @@ struct ContentView: View {
                     )
                 
                 mainLayout
+                    .opacity(idleHidden ? (autoHideStyle == .hide ? 0.001 : autoHideFadeOpacity) : 1)
+                    .scaleEffect(idleHidden && autoHideStyle == .hide ? 0.85 : 1, anchor: .top)
+                    .onChange(of: hasActiveContent, initial: true) { _, _ in updateIdleHidden() }
+                    .onChange(of: autoHideWhenIdle) { _, _ in updateIdleHidden() }
+                    .onChange(of: autoHideOnlyWithoutCamera) { _, _ in updateIdleHidden() }
                     .frame(height: vm.notchState == .open ? vm.notchSize.height : nil)
                     .conditionalModifier(true) { view in
                         let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
@@ -357,14 +441,19 @@ struct ContentView: View {
                       } else if coordinator.sneakPeek.show && Defaults[.inlineHUD] && (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && vm.notchState == .closed {
                           InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(.opacity)
-                      } else if !coordinator.expandingView.show && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed && showsClosedTimer && !songTitleAllowed && timerManager.alternatePhase {
-                          ClosedNotchTimerView(notchWidth: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
-                              .transition(.opacity)
                       } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
-                          MusicLiveActivity()
+                          ClosedMusicCarousel()
                               .frame(alignment: .center)
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && showsClosedTimer && !vm.hideOnClosed {
                           ClosedNotchTimerView(notchWidth: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                      } else if !coordinator.expandingView.show && vm.notchState == .closed && showsInboxCount && !vm.hideOnClosed {
+                          ClosedNotchInboxView(notchWidth: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                              .contentShape(Rectangle())
+                              .onTapGesture {
+                                  coordinator.currentView = .inbox
+                                  doOpen()
+                              }
+                              .transition(.opacity)
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
                        } else if vm.notchState == .open {
@@ -424,6 +513,8 @@ struct ContentView: View {
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
                     case .shelf:
                         ShelfView()
+                    case .inbox:
+                        InboxView()
                     case .clipboard:
                         ClipboardHistoryView()
                     case .timer:
@@ -467,6 +558,85 @@ struct ContentView: View {
             height: vm.effectiveClosedNotchHeight,
             alignment: .center
         )
+    }
+
+    @ViewBuilder
+    func ClosedMusicCarousel() -> some View {
+        let cards = closedCards
+        if cards.count <= 1 {
+            MusicLiveActivity()
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let idx = carouselIndex(at: context.date, count: cards.count)
+                ZStack {
+                    closedCardView(cards[idx])
+                        .id(idx)
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .bottom).combined(with: .opacity),
+                            removal: .move(edge: .top).combined(with: .opacity)))
+                }
+                .frame(height: vm.effectiveClosedNotchHeight)
+                .clipped()
+                .animation(.spring(response: 0.5, dampingFraction: 0.85), value: idx)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func closedCardView(_ card: ClosedCard) -> some View {
+        switch card {
+        case .music:
+            MusicLiveActivity()
+        case .media(let state):
+            SecondaryMediaCard(state)
+        case .timer:
+            ClosedNotchTimerView(notchWidth: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+        }
+    }
+
+    /// Another source that is also playing (e.g. a browser video behind Spotify).
+    @ViewBuilder
+    private func SecondaryMediaCard(_ state: PlaybackState) -> some View {
+        let side = max(0, vm.effectiveClosedNotchHeight - 12)
+        let text = state.artist.isEmpty ? state.title : state.title + " · " + state.artist
+        HStack {
+            HStack(spacing: 8) {
+                SourceIcon(bundleID: state.bundleIdentifier.isEmpty ? nil : state.bundleIdentifier,
+                           symbol: "play.rectangle.fill", size: side)
+                if showsClosedSongTitle {
+                    MarqueeText(.constant(state.title), font: .system(size: 12, weight: .semibold),
+                                nsFont: .subheadline, textColor: .white, minDuration: 2,
+                                frameWidth: closedNotchTitleWidth)
+                        .frame(width: closedNotchTitleWidth, height: 16)
+                }
+            }
+            Rectangle()
+                .fill(.black)
+                .overlay {
+                    if showsCenterSongTitle {
+                        MarqueeText(.constant(text), font: .system(size: 12, weight: .semibold),
+                                    nsFont: .subheadline, textColor: .white, minDuration: 2,
+                                    frameWidth: max(40, centerAreaWidth - 12))
+                            .frame(width: max(40, centerAreaWidth - 12), height: 16)
+                    }
+                }
+                .frame(width: vm.closedNotchSize.width - cornerRadiusInsets.closed.top
+                       + (showsCenterSongTitle ? closedNotchCenterExtra : 0))
+            HStack(spacing: 8) {
+                if showsClosedSongTitle {
+                    Text(state.artist)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.gray)
+                        .lineLimit(1)
+                        .frame(width: closedNotchTitleWidth, alignment: .trailing)
+                }
+                Image(systemName: "play.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.gray)
+                    .frame(width: side, height: side)
+            }
+        }
+        .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
 
     @ViewBuilder
@@ -544,7 +714,7 @@ struct ContentView: View {
                     if showsCenterSongTitle {
                         let centerWidth = vm.closedNotchSize.width - cornerRadiusInsets.closed.top + closedNotchCenterExtra
                         let timerFits = centerWidth >= 200
-                        if showsClosedTimer && (timerFits || timerManager.alternatePhase) {
+                        if showsClosedTimer && timerFits {
                             HStack(spacing: 6) {
                                 if timerFits {
                                     MarqueeText(
@@ -585,7 +755,6 @@ struct ContentView: View {
                         }
                     }
                 }
-                .animation(.easeInOut(duration: 0.35), value: timerManager.alternatePhase)
                 .frame(
                     width: (coordinator.expandingView.show
                         && coordinator.expandingView.type == .music
@@ -646,6 +815,18 @@ struct ContentView: View {
                 alignment: .center
             )
           }
+        }
+        .overlay(alignment: .trailing) {
+            if showsInboxCount {
+                InboxCountPill(count: inbox.totalUnread)
+                    .scaleEffect(0.85)
+                    .offset(x: 14)
+                    .onTapGesture {
+                        coordinator.currentView = .inbox
+                        doOpen()
+                    }
+                    .transition(.scale.combined(with: .opacity))
+            }
         }
         .frame(
             height: vm.effectiveClosedNotchHeight,

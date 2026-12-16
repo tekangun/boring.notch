@@ -118,6 +118,8 @@ class MusicManager: ObservableObject {
         let newController: (any MediaControllerProtocol)?
 
         switch type {
+        case .smart:
+            newController = SmartMediaController(includeNowPlaying: !self.isNowPlayingDeprecated)
         case .nowPlaying:
             // Only create NowPlayingController if not deprecated on this macOS version
             if !self.isNowPlayingDeprecated {

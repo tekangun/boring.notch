@@ -1,0 +1,286 @@
+//
+//  NotchInbox.swift
+//  boringNotch (personal fork)
+//
+//  Accumulates notifications (Claude, timer, captured system notifications
+//  such as WhatsApp / Telegram / Mail) grouped by source, plus Dock badge
+//  counts. The closed notch shows the unread total on the right side.
+//
+
+import AppKit
+import Combine
+import Defaults
+import SwiftUI
+
+struct InboxItem: Identifiable, Equatable {
+    let id = UUID()
+    var sourceID: String          // e.g. "claude.personal", "timer", "app.net.whatsapp.WhatsApp"
+    var sourceName: String
+    var bundleID: String? = nil   // app to open on click
+    var symbol: String? = nil     // SF Symbol when no app icon
+    var tint: Color = .white
+    var title: String
+    var body: String
+    var date = Date()
+    var read = false
+    var resolveKey: String? = nil // removed automatically when resolved (e.g. permission granted)
+    var claudeSessionID: String? = nil
+
+    static func == (l: InboxItem, r: InboxItem) -> Bool { l.id == r.id && l.read == r.read }
+}
+
+struct InboxGroup: Identifiable {
+    var id: String { sourceID }
+    let sourceID: String
+    let sourceName: String
+    let bundleID: String?
+    let symbol: String?
+    let tint: Color
+    let items: [InboxItem]
+    var unread: Int { items.filter { !$0.read }.count }
+}
+
+struct AppBadge: Identifiable, Equatable {
+    var id: String { bundleID ?? title }
+    let bundleID: String?
+    let title: String
+    let label: String
+    var count: Int { Int(label.filter(\.isNumber)) ?? 1 }
+}
+
+@MainActor
+final class NotchInbox: ObservableObject {
+    static let shared = NotchInbox()
+
+    @Published private(set) var items: [InboxItem] = []
+    @Published private(set) var badges: [AppBadge] = []
+    /// Badge counts the user has already seen (opening the inbox updates this).
+    @Published private(set) var seenBadgeCounts: [String: Int] = [:]
+
+    private var badgeTimer: Timer?
+    private var bannerTimer: Timer?
+    private var seenBannerKeys: [String: Date] = [:]
+    private var cancellables = Set<AnyCancellable>()
+
+    private init() {
+        Defaults.publisher(.inboxEnabled)
+            .sink { [weak self] change in
+                guard let self else { return }
+                if change.newValue { self.start() } else { self.stop() }
+            }
+            .store(in: &cancellables)
+    }
+
+    // MARK: Counts
+
+    var unreadItems: Int { items.filter { !$0.read }.count }
+
+    var unseenBadgeCount: Int {
+        badges.reduce(0) { sum, b in sum + max(0, b.count - (seenBadgeCounts[b.id] ?? 0)) }
+    }
+
+    /// Total shown on the right side of the closed notch.
+    var totalUnread: Int { unreadItems + unseenBadgeCount }
+
+    /// Small icons for the closed notch (sources with unread things, most recent first).
+    var unreadSources: [(bundleID: String?, symbol: String?, tint: Color)] {
+        var out: [(String?, String?, Color)] = []
+        var seen = Set<String>()
+        for item in items where !item.read && !seen.contains(item.sourceID) {
+            seen.insert(item.sourceID)
+            out.append((item.bundleID, item.symbol, item.tint))
+        }
+        for b in badges where b.count > (seenBadgeCounts[b.id] ?? 0) && !seen.contains("app.\(b.id)") {
+            seen.insert("app.\(b.id)")
+            out.append((b.bundleID, nil, .white))
+        }
+        return out.map { (bundleID: $0.0, symbol: $0.1, tint: $0.2) }
+    }
+
+    var groups: [InboxGroup] {
+        let grouped = Dictionary(grouping: items, by: \.sourceID)
+        return grouped.values.compactMap { list -> InboxGroup? in
+            guard let first = list.first else { return nil }
+            return InboxGroup(sourceID: first.sourceID, sourceName: first.sourceName,
+                              bundleID: first.bundleID, symbol: first.symbol, tint: first.tint,
+                              items: list.sorted { $0.date > $1.date })
+        }
+        .sorted { ($0.items.first?.date ?? .distantPast) > ($1.items.first?.date ?? .distantPast) }
+    }
+
+    // MARK: Items
+
+    func add(_ item: InboxItem) {
+        if let key = item.resolveKey { items.removeAll { $0.resolveKey == key } }
+        items.insert(item, at: 0)
+        let limit = 150
+        if items.count > limit { items.removeLast(items.count - limit) }
+    }
+
+    func resolve(key: String) {
+        items.removeAll { $0.resolveKey == key }
+    }
+
+    func markAllRead() {
+        for i in items.indices { items[i].read = true }
+        for b in badges { seenBadgeCounts[b.id] = b.count }
+    }
+
+    func clear(sourceID: String) {
+        items.removeAll { $0.sourceID == sourceID }
+    }
+
+    func clearAll() {
+        items.removeAll()
+        markAllRead()
+    }
+
+    func remove(_ item: InboxItem) {
+        items.removeAll { $0.id == item.id }
+    }
+
+    func open(_ item: InboxItem) {
+        if let sid = item.claudeSessionID,
+           let s = ClaudeSessionsManager.shared.sessions.first(where: { $0.id == sid }) {
+            ClaudeSessionsManager.shared.focus(s)
+        } else if let bundle = item.bundleID {
+            Self.openApp(bundle)
+        }
+        if let idx = items.firstIndex(where: { $0.id == item.id }) { items[idx].read = true }
+    }
+
+    static func openApp(_ bundleID: String) {
+        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            app.activate()
+        } else if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
+    }
+
+    // MARK: Polling (Dock badges + Notification Center banners via the XPC helper)
+
+    func start() {
+        guard badgeTimer == nil else { return }
+        badgeTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.pollBadges() }
+        }
+        bannerTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.pollBanners() }
+        }
+        Task { await pollBadges() }
+    }
+
+    func stop() {
+        badgeTimer?.invalidate(); badgeTimer = nil
+        bannerTimer?.invalidate(); bannerTimer = nil
+        badges = []
+    }
+
+    private func pollBadges() async {
+        guard Defaults[.appBadgesEnabled] else {
+            if !badges.isEmpty { badges = [] }
+            return
+        }
+        let json = await XPCHelperClient.shared.dockBadgesJSON()
+        guard let data = json.data(using: .utf8),
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: String]]
+        else { return }
+
+        let tracked = Set(Defaults[.badgeApps])
+        let all = Defaults[.badgeAllApps]
+        let own = Bundle.main.bundleIdentifier
+        let newBadges = list.compactMap { d -> AppBadge? in
+            let bundle = d["bundle"]
+            guard bundle != own else { return nil }
+            if !all { guard let bundle, tracked.contains(bundle) else { return nil } }
+            return AppBadge(bundleID: bundle, title: d["title"] ?? "", label: d["badge"] ?? "")
+        }
+
+        // Announce increases
+        for b in newBadges {
+            let old = badges.first { $0.id == b.id }?.count ?? 0
+            if b.count > old && Defaults[.badgeBanner] && !Defaults[.systemNotificationCapture] {
+                NotchBannerCenter.shared.show(NotchBanner(
+                    key: "badge-\(b.id)", icon: "bell.badge.fill", tint: .red,
+                    title: b.title, subtitle: String(localized: "\(b.count) unread"),
+                    appBundleID: b.bundleID, duration: 4, openView: .inbox))
+            }
+        }
+        // Badges that disappeared were read elsewhere: forget seen counts
+        for id in seenBadgeCounts.keys where !newBadges.contains(where: { $0.id == id }) {
+            seenBadgeCounts[id] = nil
+        }
+        for b in newBadges where (seenBadgeCounts[b.id] ?? 0) > b.count {
+            seenBadgeCounts[b.id] = b.count
+        }
+        if newBadges != badges { badges = newBadges }
+    }
+
+    private func pollBanners() async {
+        guard Defaults[.systemNotificationCapture] else { return }
+        let json = await XPCHelperClient.shared.notificationBannersJSON()
+        guard let data = json.data(using: .utf8),
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              !list.isEmpty
+        else { return }
+
+        let now = Date()
+        seenBannerKeys = seenBannerKeys.filter { now.timeIntervalSince($0.value) < 600 }
+
+        for banner in list {
+            let texts = (banner["texts"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let desc = banner["description"] as? String ?? ""
+            let key = texts.joined(separator: "|") + "#" + desc
+            guard seenBannerKeys[key] == nil else { continue }
+            seenBannerKeys[key] = now
+
+            guard let parsed = Self.parseBanner(texts: texts, description: desc) else { continue }
+            if parsed.bundleID == Bundle.main.bundleIdentifier { continue }
+            let tracked = Set(Defaults[.badgeApps])
+            if !Defaults[.captureAllApps], let b = parsed.bundleID, !tracked.contains(b) { continue }
+            if !Defaults[.captureAllApps] && parsed.bundleID == nil { continue }
+
+            add(InboxItem(
+                sourceID: "app.\(parsed.bundleID ?? parsed.appName)",
+                sourceName: parsed.appName,
+                bundleID: parsed.bundleID,
+                symbol: parsed.bundleID == nil ? "app.badge" : nil,
+                title: parsed.title,
+                body: parsed.body
+            ))
+        }
+    }
+
+    /// Notification Center banners expose texts like [App, Title, Body] or a
+    /// description "App, Title, Body". Match the app name against running apps.
+    private static func parseBanner(texts: [String], description: String) -> (appName: String, bundleID: String?, title: String, body: String)? {
+        var parts = texts
+        if parts.isEmpty {
+            parts = description.components(separatedBy: ", ").filter { !$0.isEmpty }
+        }
+        guard !parts.isEmpty else { return nil }
+
+        let apps = NSWorkspace.shared.runningApplications
+        func bundle(for name: String) -> String? {
+            apps.first { $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame }?.bundleIdentifier
+        }
+
+        var appName = ""
+        var bundleID: String?
+        // The app name is usually the first text or the first component of the description.
+        let descFirst = description.components(separatedBy: ", ").first ?? ""
+        if let b = bundle(for: parts[0]) {
+            appName = parts.removeFirst(); bundleID = b
+        } else if !descFirst.isEmpty, let b = bundle(for: descFirst) {
+            appName = descFirst; bundleID = b
+            if parts.first == descFirst { parts.removeFirst() }
+        } else {
+            appName = descFirst.isEmpty ? String(localized: "Notification") : descFirst
+        }
+        // Drop relative time labels such as "now" / "şimdi"
+        parts.removeAll { $0.count <= 12 && ($0.lowercased() == "now" || $0.lowercased() == "şimdi" || $0.hasSuffix(" ago") || $0.hasSuffix(" önce")) }
+        let title = parts.first ?? appName
+        let body = parts.dropFirst().joined(separator: " ")
+        return (appName, bundleID, title, body)
+    }
+}

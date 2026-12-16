@@ -1,6 +1,6 @@
 //
 //  ExtrasSettingsView.swift
-//  boringNotch (kişisel çatal)
+//  boringNotch (personal fork)
 //
 
 import Defaults
@@ -12,152 +12,242 @@ struct ExtrasSettings: View {
     @Default(.closedTitlePlacement) var placement
     @Default(.closedNotchCenterExtra) var centerExtra
 
-    @Default(.weatherEnabled) var weatherEnabled
-    @Default(.weatherCity) var weatherCity
-    @Default(.weatherUnit) var weatherUnit
-    @ObservedObject var weather = WeatherManager.shared
-
-    @Default(.clipboardEnabled) var clipboardEnabled
-    @Default(.clipboardLimit) var clipboardLimit
-
-    @Default(.timerEnabled) var timerEnabled
-    @Default(.notesEnabled) var notesEnabled
-
-    @Default(.claudeEnabled) var claudeEnabled
-    @Default(.claudePort) var claudePort
-    @Default(.claudeBannerSeconds) var claudeBannerSeconds
-    @ObservedObject var claude = ClaudeSessionsManager.shared
+    @Default(.autoHideWhenIdle) var autoHideWhenIdle
+    @Default(.autoHideDelay) var autoHideDelay
+    @Default(.autoHideStyle) var autoHideStyle
+    @Default(.autoHideFadeOpacity) var autoHideFadeOpacity
 
     @Default(.openNotchWidthMode) var widthMode
     @Default(.openNotchWidth) var customWidth
     @Default(.openNotchWidthWithCamera) var widthWithCamera
     @Default(.openNotchWidthNoCamera) var widthNoCamera
 
+    @Default(.weatherEnabled) var weatherEnabled
+    @Default(.weatherCity) var weatherCity
+    @Default(.weatherUseLocation) var weatherUseLocation
+    @Default(.weatherUnit) var weatherUnit
+    @ObservedObject var weather = WeatherManager.shared
+
+    @Default(.clipboardEnabled) var clipboardEnabled
+    @Default(.clipboardLimit) var clipboardLimit
+    @Default(.timerEnabled) var timerEnabled
+
+    @Default(.inboxEnabled) var inboxEnabled
+    @Default(.appBadgesEnabled) var appBadgesEnabled
+    @Default(.systemNotificationCapture) var systemNotificationCapture
+    @Default(.badgeApps) var badgeApps
+    @ObservedObject var inbox = NotchInbox.shared
+    @State private var axTrusted: Bool?
+
+    @Default(.claudeEnabled) var claudeEnabled
+    @Default(.claudePort) var claudePort
+    @Default(.claudeBannerSeconds) var claudeBannerSeconds
+    @ObservedObject var claude = ClaudeSessionsManager.shared
+
     private var mainScreenHasCamera: Bool { (NSScreen.main?.safeAreaInsets.top ?? 0) > 0 }
 
-    private func widthSlider(_ title: String, _ value: Binding<CGFloat>) -> some View {
+    private func slider(_ title: LocalizedStringKey, _ value: Binding<CGFloat>, _ range: ClosedRange<CGFloat>, step: CGFloat = 10, unit: String = "pt") -> some View {
         HStack {
             Text(title)
-            Slider(value: value, in: 440...maxOpenNotchWidth, step: 10)
-            Text("\(Int(value.wrappedValue)) pt").foregroundStyle(.secondary).frame(width: 50)
+            Slider(value: value, in: range, step: step)
+            Text(verbatim: "\(Int(value.wrappedValue)) \(unit)").foregroundStyle(.secondary).frame(width: 52)
         }
+    }
+
+    private let knownApps: [(String, String)] = [
+        ("net.whatsapp.WhatsApp", "WhatsApp"),
+        ("ru.keepcoder.Telegram", "Telegram"),
+        ("org.telegram.desktop", "Telegram Desktop"),
+        ("com.apple.mail", "Mail"),
+        ("com.apple.MobileSMS", "Messages"),
+        ("com.tinyspeck.slackmacgap", "Slack"),
+        ("com.hnc.Discord", "Discord"),
+        ("com.microsoft.teams2", "Microsoft Teams"),
+    ]
+
+    private func appBinding(_ id: String) -> Binding<Bool> {
+        Binding(
+            get: { badgeApps.contains(id) },
+            set: { on in
+                if on { if !badgeApps.contains(id) { badgeApps.append(id) } }
+                else { badgeApps.removeAll { $0 == id } }
+            })
     }
 
     var body: some View {
         Form {
+            // Auto hide
             Section {
-                Picker("Genişlik", selection: $widthMode) {
-                    ForEach(OpenNotchWidthMode.allCases) { Text($0.rawValue).tag($0) }
+                Defaults.Toggle(key: .autoHideWhenIdle) { Text("Auto-hide when idle") }
+                Picker("Style", selection: $autoHideStyle) {
+                    ForEach(AutoHideStyle.allCases) { Text($0.label).tag($0) }
+                }
+                .disabled(!autoHideWhenIdle)
+                HStack {
+                    Text("Faded opacity")
+                    Slider(value: $autoHideFadeOpacity, in: 0.1...0.8, step: 0.05)
+                    Text(verbatim: "\(Int(autoHideFadeOpacity * 100))%").foregroundStyle(.secondary).frame(width: 52)
+                }
+                .disabled(!autoHideWhenIdle || autoHideStyle == .hide)
+                HStack {
+                    Text("Delay")
+                    Slider(value: $autoHideDelay, in: 1...15, step: 1)
+                    Text("\(Int(autoHideDelay)) sec").foregroundStyle(.secondary).frame(width: 52)
+                }
+                .disabled(!autoHideWhenIdle)
+                Defaults.Toggle(key: .autoHideOnlyWithoutCamera) { Text("Only on displays without a camera notch") }
+                    .disabled(!autoHideWhenIdle)
+            } header: {
+                Text("Auto-hide")
+            } footer: {
+                Text("When nothing is active (music, timer, notifications, volume/brightness HUD) the notch fades or disappears. Move the pointer to the top center of the screen to bring it back.")
+            }
+
+            // Open notch size
+            Section {
+                Picker("Width", selection: $widthMode) {
+                    ForEach(OpenNotchWidthMode.allCases) { Text($0.label).tag($0) }
                 }
                 if widthMode == .automatic {
-                    widthSlider("Kamera çentikli ekran", $widthWithCamera)
-                    widthSlider("Çentiksiz ekran", $widthNoCamera)
+                    slider("Display with camera notch", $widthWithCamera, 440...maxOpenNotchWidth)
+                    slider("Display without notch", $widthNoCamera, 440...maxOpenNotchWidth)
                 } else {
-                    widthSlider("Açık çentik", $customWidth)
+                    slider("Open notch", $customWidth, 440...maxOpenNotchWidth)
                 }
             } header: {
-                Text("Açık çentik boyutu")
+                Text("Open notch size")
             } footer: {
-                Text("Bu ekran: \(mainScreenHasCamera ? "kamera çentikli (MacBook)" : "çentiksiz (harici monitör)"). Genişlik tüm sekmelerde aynı kalır; değişiklik çentik bir sonraki açılışında uygulanır.")
+                Text(mainScreenHasCamera
+                     ? "This display has a camera notch (MacBook). The width stays the same on every tab; changes apply the next time the notch opens."
+                     : "This display has no notch (external monitor). The width stays the same on every tab; changes apply the next time the notch opens.")
             }
 
+            // Music
             Section {
-                Defaults.Toggle(key: .showSongTitleInClosedNotch) {
-                    Text("Kapalı çentikte şarkı adını göster")
-                }
-                Picker("Yerleşim", selection: $placement) {
-                    ForEach(ClosedTitlePlacement.allCases) { Text($0.rawValue).tag($0) }
+                Defaults.Toggle(key: .showSongTitleInClosedNotch) { Text("Show song title in the closed notch") }
+                Picker("Placement", selection: $placement) {
+                    ForEach(ClosedTitlePlacement.allCases) { Text($0.label).tag($0) }
                 }
                 .disabled(!showSongTitle)
-                Defaults.Toggle(key: .showArtistInClosedNotch) {
-                    Text("Sanatçıyı da göster")
-                }
-                .disabled(!showSongTitle)
-                HStack {
-                    Text("Yan alan genişliği")
-                    Slider(value: $titleWidth, in: 60...220, step: 10)
-                    Text("\(Int(titleWidth)) pt").foregroundStyle(.secondary).frame(width: 50)
-                }
-                .disabled(!showSongTitle || placement == .center)
-                HStack {
-                    Text("Orta alanı genişlet")
-                    Slider(value: $centerExtra, in: 0...240, step: 10)
-                    Text("+\(Int(centerExtra)) pt").foregroundStyle(.secondary).frame(width: 50)
-                }
-                .disabled(!showSongTitle || placement == .sides)
+                Defaults.Toggle(key: .showArtistInClosedNotch) { Text("Also show the artist") }
+                    .disabled(!showSongTitle)
+                slider("Side area width", $titleWidth, 60...220)
+                    .disabled(!showSongTitle || placement == .center)
+                slider("Widen the middle area", $centerExtra, 0...240)
+                    .disabled(!showSongTitle || placement == .sides)
             } header: {
-                Text("Müzik")
+                Text("Music")
             } footer: {
-                Text("Otomatik: kamera çentiği olan ekranda (MacBook) ad çentiğin yanlarına taşar; çentiksiz ekranda (Mac mini + monitör) ortadaki alanda gösterilir, sığmazsa kayar.")
+                Text("Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit.")
             }
 
+            // Notifications
             Section {
-                Defaults.Toggle(key: .weatherEnabled) { Text("Hava durumunu göster") }
-                TextField("Şehir", text: $weatherCity)
+                Defaults.Toggle(key: .inboxEnabled) { Text("Collect notifications in the notch") }
+                Defaults.Toggle(key: .appBadgesEnabled) { Text("Show unread counts from the Dock") }
+                    .disabled(!inboxEnabled)
+                Defaults.Toggle(key: .systemNotificationCapture) { Text("Capture notification banners (title and text)") }
+                    .disabled(!inboxEnabled)
+                Defaults.Toggle(key: .badgeAllApps) { Text("Count every app with a Dock badge") }
+                    .disabled(!inboxEnabled || !appBadgesEnabled)
+                Defaults.Toggle(key: .captureAllApps) { Text("Capture banners from every app") }
+                    .disabled(!inboxEnabled || !systemNotificationCapture)
+                ForEach(knownApps, id: \.0) { app in
+                    Toggle(isOn: appBinding(app.0)) {
+                        HStack(spacing: 6) {
+                            SourceIcon(bundleID: app.0, symbol: "app", size: 16)
+                            Text(verbatim: app.1)
+                        }
+                    }
+                    .disabled(!inboxEnabled)
+                }
+                HStack(spacing: 6) {
+                    Circle().fill(axTrusted == true ? .green : .orange).frame(width: 8, height: 8)
+                    Text(axTrusted == true
+                         ? "Accessibility permission granted"
+                         : "Needs Accessibility permission (System Settings > Privacy & Security > Accessibility)")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if axTrusted != true {
+                        Button("Request") { XPCHelperClient.shared.requestAccessibilityAuthorization() }
+                    }
+                }
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text("Notifications pile up in the notch with the unread count on the right and are grouped by source in the Notifications tab. Unread counts come from Dock badges; banner text is read from Notification Center when a banner appears.")
+            }
+            .task {
+                axTrusted = await XPCHelperClient.shared.isAccessibilityAuthorized()
+            }
+
+            // Weather
+            Section {
+                Defaults.Toggle(key: .weatherEnabled) { Text("Show weather") }
+                Defaults.Toggle(key: .weatherUseLocation) { Text("Use my location") }
                     .disabled(!weatherEnabled)
-                Picker("Birim", selection: $weatherUnit) {
-                    ForEach(TemperatureUnit.allCases) { Text($0.rawValue).tag($0) }
+                TextField(weatherUseLocation ? "City (if location is unavailable)" : "City", text: $weatherCity)
+                    .disabled(!weatherEnabled)
+                Picker("Unit", selection: $weatherUnit) {
+                    ForEach(TemperatureUnit.allCases) { Text(verbatim: $0.rawValue).tag($0) }
                 }
                 .disabled(!weatherEnabled)
-                Defaults.Toggle(key: .weatherInHeader) { Text("Üst çubukta sıcaklık") }
+                Defaults.Toggle(key: .weatherInHeader) { Text("Temperature in the top bar") }
                     .disabled(!weatherEnabled)
-                Defaults.Toggle(key: .weatherInHome) { Text("Ana sekmede hava kartı") }
+                Defaults.Toggle(key: .weatherInHome) { Text("Weather card on the Home tab") }
                     .disabled(!weatherEnabled)
                 HStack {
                     if let err = weather.errorText {
                         Text(err).foregroundStyle(.red)
                     } else if let t = weather.temperature {
-                        Text("\(weather.cityName): \(Int(t.rounded()))° \(weather.conditionText)")
+                        Text(verbatim: "\(weather.cityName): \(Int(t.rounded()))° \(weather.conditionText)")
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Yenile") { Task { await weather.refresh() } }
+                    Button("Refresh") { Task { await weather.refresh() } }
                 }
             } header: {
-                Text("Hava durumu")
+                Text("Weather")
             } footer: {
-                Text("Veri: Open-Meteo (anahtar gerekmez), 30 dakikada bir yenilenir.")
+                Text("Data: Open-Meteo (no key needed), refreshed every 30 minutes. Location is used only to look up the weather; if permission is denied the city above is used.")
             }
 
+            // Tools
             Section {
-                Defaults.Toggle(key: .clipboardEnabled) { Text("Pano geçmişi sekmesi") }
+                Defaults.Toggle(key: .clipboardEnabled) { Text("Clipboard history tab") }
                 Stepper(value: $clipboardLimit, in: 5...200, step: 5) {
                     HStack {
-                        Text("Saklanacak öğe")
+                        Text("Items to keep")
                         Spacer()
-                        Text("\(clipboardLimit)").foregroundStyle(.secondary)
+                        Text(verbatim: "\(clipboardLimit)").foregroundStyle(.secondary)
                     }
                 }
                 .disabled(!clipboardEnabled)
-            } header: {
-                Text("Pano geçmişi")
-            } footer: {
-                Text("Geçmiş yalnız bellekte tutulur, diske yazılmaz. Parola yöneticilerinin gizli işaretlediği kopyalar kaydedilmez.")
-            }
-
-            Section {
-                Defaults.Toggle(key: .timerEnabled) { Text("Zamanlayıcı sekmesi (geri sayım + kronometre)") }
-                Defaults.Toggle(key: .timerShowInClosedNotch) { Text("Çalışan zamanlayıcıyı kapalı çentikte göster") }
+                Defaults.Toggle(key: .timerEnabled) { Text("Timer tab (countdown + stopwatch)") }
+                Defaults.Toggle(key: .timerShowInClosedNotch) { Text("Show running timer in the closed notch") }
                     .disabled(!timerEnabled)
-                Defaults.Toggle(key: .notesEnabled) { Text("Hızlı not sekmesi") }
+                Defaults.Toggle(key: .notesEnabled) { Text("Quick note tab") }
             } header: {
-                Text("Araçlar")
+                Text("Tools")
+            } footer: {
+                Text("Clipboard history is kept in memory only, never written to disk. Copies marked concealed by password managers are skipped.")
             }
 
+            // Claude
             Section {
-                Defaults.Toggle(key: .claudeEnabled) { Text("Claude Code bildirimleri") }
-                Defaults.Toggle(key: .claudeNotifyPermission) { Text("İzin isteklerini bildir") }
+                Defaults.Toggle(key: .claudeEnabled) { Text("Claude Code notifications") }
+                Defaults.Toggle(key: .claudeNotifyPermission) { Text("Notify on permission requests") }
                     .disabled(!claudeEnabled)
-                Defaults.Toggle(key: .claudeNotifyDone) { Text("Biten işleri bildir") }
+                Defaults.Toggle(key: .claudeNotifyDone) { Text("Notify when tasks finish") }
                     .disabled(!claudeEnabled)
-                Defaults.Toggle(key: .claudeNotifyIdle) { Text("Yanıt bekleyen oturumları bildir") }
+                Defaults.Toggle(key: .claudeNotifyIdle) { Text("Notify when a session waits for input") }
                     .disabled(!claudeEnabled)
-                Defaults.Toggle(key: .claudeSound) { Text("Sesli uyarı") }
+                Defaults.Toggle(key: .claudeSound) { Text("Play a sound") }
                     .disabled(!claudeEnabled)
                 HStack {
-                    Text("Şerit süresi")
+                    Text("Banner duration")
                     Slider(value: $claudeBannerSeconds, in: 3...20, step: 1)
-                    Text("\(Int(claudeBannerSeconds)) sn").foregroundStyle(.secondary).frame(width: 44)
+                    Text("\(Int(claudeBannerSeconds)) sec").foregroundStyle(.secondary).frame(width: 52)
                 }
                 .disabled(!claudeEnabled)
                 HStack {
@@ -170,17 +260,19 @@ struct ExtrasSettings: View {
                 .disabled(!claudeEnabled)
                 HStack(spacing: 6) {
                     Circle().fill(claude.listening ? .green : .red).frame(width: 8, height: 8)
-                    Text(claude.listening
-                         ? "127.0.0.1:\(claudePort) dinleniyor · \(claude.sessions.count) oturum"
-                         : (claude.listenerError ?? "Kapalı"))
-                        .foregroundStyle(.secondary)
+                    if claude.listening {
+                        Text("Listening on 127.0.0.1:\(String(claudePort)) · \(claude.sessions.count) sessions")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(claude.listenerError ?? String(localized: "Off")).foregroundStyle(.secondary)
+                    }
                 }
             } header: {
                 Text("Claude")
             } footer: {
-                Text("Her Claude Code yapılandırmasına (~/.claude, ~/.claude-is) `notch-claude-hook` hook'u eklenir; tüm oturumlar session_id ile ayrı izlenir. İzin istekleri çözülene kadar daha uzun görünür. Port değişirse hook'taki BORING_NOTCH_PORT da değişmeli.")
+                Text("The notch-claude-hook hook is added to every Claude Code configuration (~/.claude, ~/.claude-is); each session is tracked separately by its session_id. Permission requests stay visible longer until they are resolved. If you change the port, also change BORING_NOTCH_PORT for the hook.")
             }
         }
-        .navigationTitle("Eklentiler")
+        .navigationTitle("Extras")
     }
 }

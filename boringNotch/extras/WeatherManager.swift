@@ -44,6 +44,9 @@ final class WeatherManager: ObservableObject {
             .debounce(for: .seconds(1.5), scheduler: RunLoop.main)
             .sink { [weak self] _ in Task { await self?.refresh() } }
             .store(in: &cancellables)
+        Defaults.publisher(.weatherUseLocation, options: [])
+            .sink { [weak self] _ in Task { await self?.refresh() } }
+            .store(in: &cancellables)
         Defaults.publisher(.weatherUnit, options: [])
             .sink { [weak self] _ in Task { await self?.refresh() } }
             .store(in: &cancellables)
@@ -78,11 +81,29 @@ final class WeatherManager: ObservableObject {
     var symbolName: String { Self.symbol(for: code, isDay: isDay) }
     var conditionText: String { Self.description(for: code) }
 
+    @Published private(set) var usingLocation = false
+
     func refresh() async {
         guard Defaults[.weatherEnabled] else { return }
+
+        // Prefer the Mac's location; fall back to the city from Settings.
+        if Defaults[.weatherUseLocation], let loc = await LocationProvider.shared.currentLocation() {
+            do {
+                try await fetch(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude)
+                cityName = await LocationProvider.shared.placeName(for: loc) ?? String(localized: "Current location")
+                usingLocation = true
+                errorText = nil
+                lastUpdate = Date()
+                return
+            } catch {
+                // fall through to the city
+            }
+        }
+        usingLocation = false
+
         let query = Defaults[.weatherCity].trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
-            errorText = "Ayarlardan şehir girin"
+            errorText = String(localized: "Enter a city in Settings")
             return
         }
         do {
@@ -92,13 +113,13 @@ final class WeatherManager: ObservableObject {
             errorText = nil
             lastUpdate = Date()
         } catch {
-            errorText = (error as? WeatherError)?.text ?? "Hava durumu alınamadı"
+            errorText = (error as? WeatherError)?.text ?? String(localized: "Couldn't load weather")
         }
     }
 
     private enum WeatherError: Error {
         case cityNotFound
-        var text: String { "Şehir bulunamadı" }
+        var text: String { String(localized: "City not found") }
     }
 
     private func resolve(_ query: String) async throws -> (lat: Double, lon: Double, name: String) {
@@ -107,7 +128,7 @@ final class WeatherManager: ObservableObject {
         comps.queryItems = [
             .init(name: "name", value: query),
             .init(name: "count", value: "1"),
-            .init(name: "language", value: "tr"),
+            .init(name: "language", value: Locale.current.language.languageCode?.identifier ?? "en"),
             .init(name: "format", value: "json"),
         ]
         let (data, _) = try await URLSession.shared.data(from: comps.url!)
@@ -202,23 +223,23 @@ final class WeatherManager: ObservableObject {
 
     static func description(for code: Int) -> String {
         switch code {
-        case 0: return "Açık"
-        case 1: return "Az bulutlu"
-        case 2: return "Parçalı bulutlu"
-        case 3: return "Kapalı"
-        case 45, 48: return "Sisli"
-        case 51, 53, 55: return "Çisenti"
-        case 56, 57: return "Dondurucu çisenti"
-        case 61, 63: return "Yağmurlu"
-        case 65: return "Kuvvetli yağmur"
-        case 66, 67: return "Dondurucu yağmur"
-        case 71, 73: return "Karlı"
-        case 75: return "Yoğun kar"
-        case 77: return "Kar taneleri"
-        case 80, 81, 82: return "Sağanak"
-        case 85, 86: return "Kar sağanağı"
-        case 95: return "Gök gürültülü"
-        case 96, 99: return "Dolu ve fırtına"
+        case 0: return String(localized: "Clear sky")
+        case 1: return String(localized: "Mostly clear")
+        case 2: return String(localized: "Partly cloudy")
+        case 3: return String(localized: "Overcast")
+        case 45, 48: return String(localized: "Fog")
+        case 51, 53, 55: return String(localized: "Drizzle")
+        case 56, 57: return String(localized: "Freezing drizzle")
+        case 61, 63: return String(localized: "Rain")
+        case 65: return String(localized: "Heavy rain")
+        case 66, 67: return String(localized: "Freezing rain")
+        case 71, 73: return String(localized: "Snow")
+        case 75: return String(localized: "Heavy snow")
+        case 77: return String(localized: "Snow grains")
+        case 80, 81, 82: return String(localized: "Showers")
+        case 85, 86: return String(localized: "Snow showers")
+        case 95: return String(localized: "Thunderstorm")
+        case 96, 99: return String(localized: "Thunderstorm with hail")
         default: return "—"
         }
     }

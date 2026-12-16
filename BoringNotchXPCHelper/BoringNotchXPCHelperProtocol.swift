@@ -20,6 +20,9 @@ import Foundation
     func isScreenBrightnessAvailable(with reply: @escaping (Bool) -> Void)
     func currentScreenBrightness(with reply: @escaping (NSNumber?) -> Void)
     func setScreenBrightness(_ value: Float, with reply: @escaping (Bool) -> Void)
+    // Personal fork: Dock badges and Notification Center banners (via Accessibility), JSON-encoded
+    func dockBadges(with reply: @escaping (String) -> Void)
+    func notificationBanners(with reply: @escaping (String) -> Void)
 }
 
 /*

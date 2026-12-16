@@ -1,8 +1,8 @@
 //
 //  ExtrasDefaults.swift
-//  boringNotch (kişisel çatal)
+//  boringNotch (personal fork)
 //
-//  Çatala eklenen özelliklerin ayar anahtarları.
+//  Settings keys for the features added by this fork.
 //
 
 import Defaults
@@ -14,52 +14,86 @@ enum TemperatureUnit: String, CaseIterable, Identifiable, Defaults.Serializable 
     var id: String { rawValue }
 }
 
-/// Açık çentik genişliği nasıl belirlenir.
+/// How the open notch width is chosen.
 enum OpenNotchWidthMode: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case automatic = "Otomatik (ekrana göre)"
-    case custom = "Elle"
+    case automatic
+    case custom
     var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .automatic: return String(localized: "Automatic (per display)")
+        case .custom: return String(localized: "Manual")
+        }
+    }
 }
 
-/// Kapalı çentikte şarkı adının yeri.
-enum ClosedTitlePlacement: String, CaseIterable, Identifiable, Defaults.Serializable {
-    case automatic = "Otomatik"
-    case sides = "Yanlarda (genişlet)"
-    case center = "Ortada (kaydır)"
+/// What happens to the closed notch when idle.
+enum AutoHideStyle: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case fade
+    case hide
     var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .fade: return String(localized: "Fade")
+        case .hide: return String(localized: "Hide completely")
+        }
+    }
+}
+
+/// Where the song title goes in the closed notch.
+enum ClosedTitlePlacement: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case automatic
+    case sides
+    case center
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .automatic: return String(localized: "Automatic")
+        case .sides: return String(localized: "Beside the notch (wider)")
+        case .center: return String(localized: "In the middle (scrolling)")
+        }
+    }
 }
 
 extension Defaults.Keys {
-    // MARK: Kapalı çentikte şarkı adı
+    // MARK: Song title in the closed notch
     static let showSongTitleInClosedNotch = Key<Bool>("showSongTitleInClosedNotch", default: true)
     static let showArtistInClosedNotch = Key<Bool>("showArtistInClosedNotch", default: true)
     static let closedNotchTitleWidth = Key<CGFloat>("closedNotchTitleWidth", default: 120)
-    static let closedTitlePlacement = Key<ClosedTitlePlacement>("closedTitlePlacement", default: .automatic)
+    static let closedTitlePlacement = Key<ClosedTitlePlacement>("closedTitlePlacement2", default: .automatic)
     static let closedNotchCenterExtra = Key<CGFloat>("closedNotchCenterExtra", default: 60)
 
-    // MARK: Açık çentik genişliği
-    static let openNotchWidthMode = Key<OpenNotchWidthMode>("openNotchWidthMode", default: .automatic)
+    // MARK: Auto hide
+    static let autoHideWhenIdle = Key<Bool>("autoHideWhenIdle", default: true)
+    static let autoHideDelay = Key<Double>("autoHideDelay", default: 3)
+    static let autoHideStyle = Key<AutoHideStyle>("autoHideStyle", default: .fade)
+    static let autoHideFadeOpacity = Key<Double>("autoHideFadeOpacity", default: 0.35)
+    static let autoHideOnlyWithoutCamera = Key<Bool>("autoHideOnlyWithoutCamera", default: false)
+
+    // MARK: Open notch width
+    static let openNotchWidthMode = Key<OpenNotchWidthMode>("openNotchWidthMode2", default: .automatic)
     static let openNotchWidth = Key<CGFloat>("openNotchWidth", default: 540)
     static let openNotchWidthWithCamera = Key<CGFloat>("openNotchWidthWithCamera", default: 620)
     static let openNotchWidthNoCamera = Key<CGFloat>("openNotchWidthNoCamera", default: 520)
 
-    // MARK: Hava durumu
+    // MARK: Weather
     static let weatherEnabled = Key<Bool>("weatherEnabled", default: true)
+    static let weatherUseLocation = Key<Bool>("weatherUseLocation", default: true)
     static let weatherCity = Key<String>("weatherCity", default: "İstanbul")
     static let weatherUnit = Key<TemperatureUnit>("weatherUnit", default: .celsius)
     static let weatherInHeader = Key<Bool>("weatherInHeader", default: true)
     static let weatherInHome = Key<Bool>("weatherInHome", default: true)
 
-    // MARK: Pano geçmişi
+    // MARK: Clipboard history
     static let clipboardEnabled = Key<Bool>("clipboardEnabled", default: true)
     static let clipboardLimit = Key<Int>("clipboardLimit", default: 30)
 
-    // MARK: Zamanlayıcı
+    // MARK: Timer
     static let timerEnabled = Key<Bool>("timerEnabled", default: true)
     static let timerShowInClosedNotch = Key<Bool>("timerShowInClosedNotch", default: true)
     static let timerLastDuration = Key<Double>("timerLastDuration", default: 300)
 
-    // MARK: Hızlı not
+    // MARK: Quick note
     static let notesEnabled = Key<Bool>("notesEnabled", default: true)
     static let quickNoteText = Key<String>("quickNoteText", default: "")
 
@@ -71,4 +105,19 @@ extension Defaults.Keys {
     static let claudeNotifyIdle = Key<Bool>("claudeNotifyIdle", default: false)
     static let claudeBannerSeconds = Key<Double>("claudeBannerSeconds", default: 6)
     static let claudeSound = Key<Bool>("claudeSound", default: true)
+
+    // MARK: Notifications inbox
+    static let inboxEnabled = Key<Bool>("inboxEnabled", default: true)
+    static let appBadgesEnabled = Key<Bool>("appBadgesEnabled", default: true)
+    static let badgeApps = Key<[String]>("badgeApps", default: [
+        "net.whatsapp.WhatsApp",
+        "ru.keepcoder.Telegram",
+        "org.telegram.desktop",
+        "com.apple.mail",
+        "com.apple.MobileSMS",
+    ])
+    static let badgeAllApps = Key<Bool>("badgeAllApps", default: false)
+    static let badgeBanner = Key<Bool>("badgeBanner", default: true)
+    static let systemNotificationCapture = Key<Bool>("systemNotificationCapture", default: true)
+    static let captureAllApps = Key<Bool>("captureAllApps", default: false)
 }

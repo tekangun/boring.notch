@@ -29,7 +29,7 @@ struct ClipboardItem: Identifiable, Equatable {
             return s.trimmingCharacters(in: .whitespacesAndNewlines)
                 .replacingOccurrences(of: "\n", with: " ⏎ ")
         case .image(let img):
-            return "Görsel \(Int(img.size.width))×\(Int(img.size.height))"
+            return String(localized: "Image \(Int(img.size.width))×\(Int(img.size.height))")
         case .files(let urls):
             return urls.map(\.lastPathComponent).joined(separator: ", ")
         }

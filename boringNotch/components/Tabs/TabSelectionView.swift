@@ -18,9 +18,10 @@ struct TabModel: Identifiable {
 let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
     TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
-    TabModel(label: "Pano", icon: "list.clipboard.fill", view: .clipboard),
-    TabModel(label: "Zamanlayıcı", icon: "timer", view: .timer),
-    TabModel(label: "Not", icon: "note.text", view: .notes),
+    TabModel(label: "Notifications", icon: "bell.fill", view: .inbox),
+    TabModel(label: "Clipboard", icon: "list.clipboard.fill", view: .clipboard),
+    TabModel(label: "Timer", icon: "timer", view: .timer),
+    TabModel(label: "Note", icon: "note.text", view: .notes),
     TabModel(label: "Claude", icon: "sparkle", view: .claude),
 ]
 
@@ -31,6 +32,7 @@ func visibleTabs() -> [TabModel] {
         switch tab.view {
         case .home: return true
         case .shelf: return Defaults[.boringShelf]
+        case .inbox: return Defaults[.inboxEnabled]
         case .clipboard: return Defaults[.clipboardEnabled]
         case .timer: return Defaults[.timerEnabled]
         case .notes: return Defaults[.notesEnabled]
@@ -45,6 +47,7 @@ var hasExtraTabs: Bool { visibleTabs().count > 2 || (visibleTabs().count == 2 &&
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @ObservedObject var claude = ClaudeSessionsManager.shared
+    @ObservedObject var inbox = NotchInbox.shared
     @Namespace var animation
     var body: some View {
         let shown = visibleTabs()
@@ -61,8 +64,11 @@ struct TabSelectionView: View {
                         if tab.view == .claude && claude.attentionCount > 0 {
                             Circle().fill(Color.orange).frame(width: 6, height: 6).offset(x: -6, y: 3)
                         }
+                        if tab.view == .inbox && inbox.totalUnread > 0 && coordinator.currentView != .inbox {
+                            Circle().fill(Color.red).frame(width: 6, height: 6).offset(x: -6, y: 3)
+                        }
                     }
-                    .help(tab.label)
+                    .help(String(localized: String.LocalizationValue(tab.label)))
                     .background {
                         if tab.view == coordinator.currentView {
                             Capsule()

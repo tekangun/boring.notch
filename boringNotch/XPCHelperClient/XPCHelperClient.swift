@@ -194,6 +194,30 @@ final class XPCHelperClient: NSObject {
         }
     }
     
+    // MARK: - Personal fork: Dock badges / notification banners
+
+    nonisolated func dockBadgesJSON() async -> String {
+        do {
+            let service = await MainActor.run { ensureRemoteService() }
+            return try await service.withContinuation { service, continuation in
+                service.dockBadges { json in continuation.resume(returning: json) }
+            }
+        } catch {
+            return "[]"
+        }
+    }
+
+    nonisolated func notificationBannersJSON() async -> String {
+        do {
+            let service = await MainActor.run { ensureRemoteService() }
+            return try await service.withContinuation { service, continuation in
+                service.notificationBanners { json in continuation.resume(returning: json) }
+            }
+        } catch {
+            return "[]"
+        }
+    }
+
     // MARK: - Screen Brightness
     
     nonisolated func isScreenBrightnessAvailable() async -> Bool {

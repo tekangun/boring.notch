@@ -15,9 +15,12 @@ final class TimerManager: ObservableObject {
     static let shared = TimerManager()
 
     enum Mode: String, CaseIterable, Identifiable {
-        case countdown = "Geri sayım"
-        case stopwatch = "Kronometre"
+        case countdown
+        case stopwatch
         var id: String { rawValue }
+        var label: String {
+            self == .countdown ? String(localized: "Countdown") : String(localized: "Stopwatch")
+        }
     }
 
     @Published var mode: Mode = .countdown
@@ -180,11 +183,16 @@ final class TimerManager: ObservableObject {
             NotchBanner(
                 icon: "timer",
                 tint: .orange,
-                title: "Süre doldu",
+                title: String(localized: "Time's up"),
                 subtitle: Self.format(countdownDuration),
                 duration: 8
             )
         )
+        if Defaults[.inboxEnabled] {
+            NotchInbox.shared.add(InboxItem(
+                sourceID: "timer", sourceName: String(localized: "Timer"), symbol: "timer", tint: .orange,
+                title: String(localized: "Time's up"), body: Self.format(countdownDuration)))
+        }
         countdownRemaining = countdownDuration
     }
 

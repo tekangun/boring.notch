@@ -23614,6 +23614,1456 @@
           }
         }
       }
+    },
+    "Claude (Work)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude (İş)"
+          }
+        }
+      }
+    },
+    "Couldn't open port %@: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ portu açılamadı: %2$@"
+          }
+        }
+      }
+    },
+    "Couldn't start listener: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dinleyici başlatılamadı: %@"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitti"
+          }
+        }
+      }
+    },
+    "Needs permission" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin istiyor"
+          }
+        }
+      }
+    },
+    "Notification" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirim"
+          }
+        }
+      }
+    },
+    "Permission" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin"
+          }
+        }
+      }
+    },
+    "Tool" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç"
+          }
+        }
+      }
+    },
+    "Waiting for input" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt bekliyor"
+          }
+        }
+      }
+    },
+    "Work" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İş"
+          }
+        }
+      }
+    },
+    "Image %lld×%lld" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel %1$lld×%2$lld"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik"
+          }
+        }
+      }
+    },
+    "Automatic (per display)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik (ekrana göre)"
+          }
+        }
+      }
+    },
+    "Beside the notch (wider)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çentiğin yanlarında (geniş)"
+          }
+        }
+      }
+    },
+    "Fade" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soluklaş"
+          }
+        }
+      }
+    },
+    "Hide completely" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamamen gizlen"
+          }
+        }
+      }
+    },
+    "In the middle (scrolling)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ortada (kayan)"
+          }
+        }
+      }
+    },
+    "Manual" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle"
+          }
+        }
+      }
+    },
+    "%lld sec" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sn"
+          }
+        }
+      }
+    },
+    "Accessibility permission granted" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erişilebilirlik izni verilmiş"
+          }
+        }
+      }
+    },
+    "Also show the artist" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanatçıyı da göster"
+          }
+        }
+      }
+    },
+    "Auto-hide" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik gizleme"
+          }
+        }
+      }
+    },
+    "Auto-hide when idle" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boştayken otomatik gizle"
+          }
+        }
+      }
+    },
+    "Automatic: on a display with a camera notch (MacBook) the title goes beside the notch; on a display without one (Mac mini + monitor) it is shown in the middle and scrolls if it doesn't fit." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik: kamera çentikli ekranda (MacBook) şarkı adı çentiğin yanlarına taşar; çentiksiz ekranda (Mac mini + monitör) ortada gösterilir, sığmazsa kayar."
+          }
+        }
+      }
+    },
+    "Banner duration" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şerit süresi"
+          }
+        }
+      }
+    },
+    "Capture banners from every app" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm uygulamaların bildirimlerini yakala"
+          }
+        }
+      }
+    },
+    "Capture notification banners (title and text)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirim şeritlerini yakala (başlık ve metin)"
+          }
+        }
+      }
+    },
+    "City" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şehir"
+          }
+        }
+      }
+    },
+    "City (if location is unavailable)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şehir (konum alınamazsa)"
+          }
+        }
+      }
+    },
+    "Claude Code notifications" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code bildirimleri"
+          }
+        }
+      }
+    },
+    "Clipboard history is kept in memory only, never written to disk. Copies marked concealed by password managers are skipped." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pano geçmişi yalnız bellekte tutulur, diske yazılmaz. Parola yöneticilerinin gizli işaretlediği kopyalar kaydedilmez."
+          }
+        }
+      }
+    },
+    "Clipboard history tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pano geçmişi sekmesi"
+          }
+        }
+      }
+    },
+    "Collect notifications in the notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimleri çentikte biriktir"
+          }
+        }
+      }
+    },
+    "Count every app with a Dock badge" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock'ta rozeti olan tüm uygulamaları say"
+          }
+        }
+      }
+    },
+    "Data: Open-Meteo (no key needed), refreshed every 30 minutes. Location is used only to look up the weather; if permission is denied the city above is used." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri: Open-Meteo (anahtar gerekmez), 30 dakikada bir yenilenir. Konum yalnız hava durumu için kullanılır; izin verilmezse yukarıdaki şehir kullanılır."
+          }
+        }
+      }
+    },
+    "Delay" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gecikme"
+          }
+        }
+      }
+    },
+    "Display with camera notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera çentikli ekran"
+          }
+        }
+      }
+    },
+    "Display without notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çentiksiz ekran"
+          }
+        }
+      }
+    },
+    "Extras" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentiler"
+          }
+        }
+      }
+    },
+    "Faded opacity" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soluk opaklık"
+          }
+        }
+      }
+    },
+    "Items to keep" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saklanacak öğe"
+          }
+        }
+      }
+    },
+    "Listening on 127.0.0.1:%@ · %lld sessions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "127.0.0.1:%1$@ dinleniyor · %2$lld oturum"
+          }
+        }
+      }
+    },
+    "Music" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Müzik"
+          }
+        }
+      }
+    },
+    "Needs Accessibility permission (System Settings > Privacy & Security > Accessibility)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erişilebilirlik izni gerekli (Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik)"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimler"
+          }
+        }
+      }
+    },
+    "Notifications pile up in the notch with the unread count on the right and are grouped by source in the Notifications tab. Unread counts come from Dock badges; banner text is read from Notification Center when a banner appears." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirimler çentikte birikir, okunmamış sayısı sağda görünür; Bildirimler sekmesinde kaynağa göre gruplanır. Okunmamış sayıları Dock rozetlerinden, bildirim metinleri ekranda şerit belirdiğinde Bildirim Merkezi'nden okunur."
+          }
+        }
+      }
+    },
+    "Notify on permission requests" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin isteklerini bildir"
+          }
+        }
+      }
+    },
+    "Notify when a session waits for input" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt bekleyen oturumları bildir"
+          }
+        }
+      }
+    },
+    "Notify when tasks finish" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biten işleri bildir"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapalı"
+          }
+        }
+      }
+    },
+    "Only on displays without a camera notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnız kamera çentiksiz ekranlarda"
+          }
+        }
+      }
+    },
+    "Open notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık çentik"
+          }
+        }
+      }
+    },
+    "Open notch size" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık çentik boyutu"
+          }
+        }
+      }
+    },
+    "Placement" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşim"
+          }
+        }
+      }
+    },
+    "Play a sound" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli uyarı"
+          }
+        }
+      }
+    },
+    "Port" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port"
+          }
+        }
+      }
+    },
+    "Quick note tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızlı not sekmesi"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenile"
+          }
+        }
+      }
+    },
+    "Request" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin iste"
+          }
+        }
+      }
+    },
+    "Show running timer in the closed notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalışan zamanlayıcıyı kapalı çentikte göster"
+          }
+        }
+      }
+    },
+    "Show song title in the closed notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapalı çentikte şarkı adını göster"
+          }
+        }
+      }
+    },
+    "Show unread counts from the Dock" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock'taki okunmamış sayılarını göster"
+          }
+        }
+      }
+    },
+    "Show weather" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hava durumunu göster"
+          }
+        }
+      }
+    },
+    "Side area width" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yan alan genişliği"
+          }
+        }
+      }
+    },
+    "Style" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biçim"
+          }
+        }
+      }
+    },
+    "Temperature in the top bar" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üst çubukta sıcaklık"
+          }
+        }
+      }
+    },
+    "The notch-claude-hook hook is added to every Claude Code configuration (~/.claude, ~/.claude-is); each session is tracked separately by its session_id. Permission requests stay visible longer until they are resolved. If you change the port, also change BORING_NOTCH_PORT for the hook." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "notch-claude-hook her Claude Code yapılandırmasına (~/.claude, ~/.claude-is) eklenir; her oturum session_id ile ayrı izlenir. İzin istekleri çözülene kadar daha uzun görünür. Portu değiştirirsen hook'taki BORING_NOTCH_PORT'u da değiştir."
+          }
+        }
+      }
+    },
+    "This display has a camera notch (MacBook). The width stays the same on every tab; changes apply the next time the notch opens." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ekranda kamera çentiği var (MacBook). Genişlik her sekmede aynı kalır; değişiklik çentik bir sonraki açılışında uygulanır."
+          }
+        }
+      }
+    },
+    "This display has no notch (external monitor). The width stays the same on every tab; changes apply the next time the notch opens." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ekranda çentik yok (harici monitör). Genişlik her sekmede aynı kalır; değişiklik çentik bir sonraki açılışında uygulanır."
+          }
+        }
+      }
+    },
+    "Timer tab (countdown + stopwatch)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamanlayıcı sekmesi (geri sayım + kronometre)"
+          }
+        }
+      }
+    },
+    "Tools" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araçlar"
+          }
+        }
+      }
+    },
+    "Unit" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birim"
+          }
+        }
+      }
+    },
+    "Use my location" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konumumu kullan"
+          }
+        }
+      }
+    },
+    "Weather" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hava durumu"
+          }
+        }
+      }
+    },
+    "Weather card on the Home tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana sekmede hava kartı"
+          }
+        }
+      }
+    },
+    "When nothing is active (music, timer, notifications, volume/brightness HUD) the notch fades or disappears. Move the pointer to the top center of the screen to bring it back." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Müzik, zamanlayıcı, bildirim, ses/parlaklık göstergesi gibi etkin bir şey yokken çentik soluklaşır ya da kaybolur. Fareyi ekranın üst ortasına getirince geri gelir."
+          }
+        }
+      }
+    },
+    "Widen the middle area" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orta alanı genişlet"
+          }
+        }
+      }
+    },
+    "Width" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genişlik"
+          }
+        }
+      }
+    },
+    "%lld characters" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld karakter"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dk"
+          }
+        }
+      }
+    },
+    "%lld waiting" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bekliyor"
+          }
+        }
+      }
+    },
+    "%lld working" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld çalışıyor"
+          }
+        }
+      }
+    },
+    "%lldd" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g"
+          }
+        }
+      }
+    },
+    "%lldh" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sa"
+          }
+        }
+      }
+    },
+    "%lldm" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dk"
+          }
+        }
+      }
+    },
+    "+%lld more" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld tane daha"
+          }
+        }
+      }
+    },
+    "+1 min" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+1 dk"
+          }
+        }
+      }
+    },
+    "+10 sec" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+10 sn"
+          }
+        }
+      }
+    },
+    "-1 min" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "-1 dk"
+          }
+        }
+      }
+    },
+    "Claude Code sessions will appear here.\nPermission requests and finished tasks are shown instantly." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code oturumları burada görünecek.\nİzin istekleri ve biten işler anında bildirilir."
+          }
+        }
+      }
+    },
+    "Claude notifications are off" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude bildirimleri kapalı"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temizle"
+          }
+        }
+      }
+    },
+    "Clear all" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü temizle"
+          }
+        }
+      }
+    },
+    "Clear finished" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitenleri temizle"
+          }
+        }
+      }
+    },
+    "Click to type…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazmak için tıkla…"
+          }
+        }
+      }
+    },
+    "Clipboard history" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pano geçmişi"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyalandı"
+          }
+        }
+      }
+    },
+    "Copy note" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notu kopyala"
+          }
+        }
+      }
+    },
+    "Delete note" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notu sil"
+          }
+        }
+      }
+    },
+    "Go to the session's window" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oturumun penceresine git"
+          }
+        }
+      }
+    },
+    "Lap" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tur"
+          }
+        }
+      }
+    },
+    "Lap %lld" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tur %lld"
+          }
+        }
+      }
+    },
+    "Listening for hooks (127.0.0.1:%@)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hook'lar dinleniyor (127.0.0.1:%@)"
+          }
+        }
+      }
+    },
+    "No notifications" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirim yok"
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ uygulamasını aç"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklat"
+          }
+        }
+      }
+    },
+    "Quick note" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızlı not"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıfırla"
+          }
+        }
+      }
+    },
+    "Resume" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlat"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durdur"
+          }
+        }
+      }
+    },
+    "Things you copy will appear here" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyaladıkların burada görünecek"
+          }
+        }
+      }
+    },
+    "done" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bitti"
+          }
+        }
+      }
+    },
+    "needs permission" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "izin istiyor"
+          }
+        }
+      }
+    },
+    "now" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "şimdi"
+          }
+        }
+      }
+    },
+    "waiting for input" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yanıt bekliyor"
+          }
+        }
+      }
+    },
+    "working" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "çalışıyor"
+          }
+        }
+      }
+    },
+    "%lld unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld okunmamış"
+          }
+        }
+      }
+    },
+    "Countdown" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri sayım"
+          }
+        }
+      }
+    },
+    "Stopwatch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kronometre"
+          }
+        }
+      }
+    },
+    "Time's up" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Süre doldu"
+          }
+        }
+      }
+    },
+    "Timer" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamanlayıcı"
+          }
+        }
+      }
+    },
+    "Clipboard" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pano"
+          }
+        }
+      }
+    },
+    "Note" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not"
+          }
+        }
+      }
+    },
+    "City not found" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şehir bulunamadı"
+          }
+        }
+      }
+    },
+    "Couldn't load weather" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hava durumu alınamadı"
+          }
+        }
+      }
+    },
+    "Current location" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bulunduğun yer"
+          }
+        }
+      }
+    },
+    "Clear sky" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık"
+          }
+        }
+      }
+    },
+    "Drizzle" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çisenti"
+          }
+        }
+      }
+    },
+    "Enter a city in Settings" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlardan şehir gir"
+          }
+        }
+      }
+    },
+    "Fog" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sisli"
+          }
+        }
+      }
+    },
+    "Freezing drizzle" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dondurucu çisenti"
+          }
+        }
+      }
+    },
+    "Freezing rain" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dondurucu yağmur"
+          }
+        }
+      }
+    },
+    "Heavy rain" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuvvetli yağmur"
+          }
+        }
+      }
+    },
+    "Heavy snow" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yoğun kar"
+          }
+        }
+      }
+    },
+    "Mostly clear" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az bulutlu"
+          }
+        }
+      }
+    },
+    "Overcast" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapalı"
+          }
+        }
+      }
+    },
+    "Partly cloudy" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parçalı bulutlu"
+          }
+        }
+      }
+    },
+    "Rain" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yağmurlu"
+          }
+        }
+      }
+    },
+    "Showers" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağanak"
+          }
+        }
+      }
+    },
+    "Snow" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karlı"
+          }
+        }
+      }
+    },
+    "Snow grains" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kar taneleri"
+          }
+        }
+      }
+    },
+    "Snow showers" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kar sağanağı"
+          }
+        }
+      }
+    },
+    "Thunderstorm" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gök gürültülü"
+          }
+        }
+      }
+    },
+    "Thunderstorm with hail" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dolu ve fırtına"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

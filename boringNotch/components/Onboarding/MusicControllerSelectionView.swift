@@ -122,6 +122,8 @@ struct ControllerOptionView: View {
 extension MediaControllerType {
     var description: String {
         switch self {
+        case .smart:
+            return "Combines Now Playing, Spotify and Apple Music: a music app stays in front of browser videos, and other playing media rotate as cards."
         case .nowPlaying:
             return "Works with most media apps, including browsers, to detect what's playing. Note: This may be removed in a future macOS version."
         case .spotify:

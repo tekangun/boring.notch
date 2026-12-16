@@ -25,7 +25,7 @@ struct ClaudeSession: Identifiable, Equatable {
 
     let id: String            // session_id
     var cwd: String
-    var profile: String       // "Kişisel" / "İş"
+    var isWork: Bool          // ~/.claude-is configuration
     var hostBundleID: String?
     var state: State
     var updated: Date
@@ -101,7 +101,7 @@ final class ClaudeSessionsManager: ObservableObject {
                         self?.listenerError = nil
                     case .failed(let err):
                         self?.listening = false
-                        self?.listenerError = "Port \(portValue) açılamadı: \(err.localizedDescription)"
+                        self?.listenerError = String(localized: "Couldn't open port \(String(portValue)): \(err.localizedDescription)")
                         self?.listener?.cancel()
                         self?.listener = nil
                     case .cancelled:
@@ -116,7 +116,7 @@ final class ClaudeSessionsManager: ObservableObject {
             l.start(queue: .global(qos: .utility))
             listener = l
         } catch {
-            listenerError = "Dinleyici başlatılamadı: \(error.localizedDescription)"
+            listenerError = String(localized: "Couldn't start listener: \(error.localizedDescription)")
         }
 
         pruneTimer?.invalidate()
@@ -181,7 +181,7 @@ final class ClaudeSessionsManager: ObservableObject {
             case .waitingInput: state = "input"
             case .done: state = "done"
             }
-            return ["project": s.project, "profile": s.profile, "state": state,
+            return ["project": s.project, "profile": s.isWork ? "work" : "personal", "state": state,
                     "host": s.hostBundleID ?? ""]
         }
         var obj: [String: Any] = ["sessions": list]
@@ -202,15 +202,15 @@ final class ClaudeSessionsManager: ObservableObject {
 
         let cwd = obj["cwd"] as? String ?? ""
         let configDir = req.headers["x-claude-config-dir"] ?? ""
-        let profile = configDir.contains("claude-is") ? "İş" : "Kişisel"
+        let isWork = configDir.contains("claude-is")
         let host = req.headers["x-host-bundle"].flatMap { $0.isEmpty ? nil : $0 }
 
         var session = sessions.first { $0.id == sessionID }
-            ?? ClaudeSession(id: sessionID, cwd: cwd, profile: profile, hostBundleID: host,
+            ?? ClaudeSession(id: sessionID, cwd: cwd, isWork: isWork, hostBundleID: host,
                              state: .working, updated: Date(), started: Date())
         if !cwd.isEmpty { session.cwd = cwd }
         if host != nil { session.hostBundleID = host }
-        session.profile = profile
+        session.isWork = isWork
         session.updated = Date()
 
         let key = "claude-\(sessionID)"
@@ -220,19 +220,23 @@ final class ClaudeSessionsManager: ObservableObject {
         case "SessionEnd":
             sessions.removeAll { $0.id == sessionID }
             NotchBannerCenter.shared.dismiss(key: key)
+            NotchInbox.shared.resolve(key: key)
             return
 
         case "UserPromptSubmit", "PostToolUse", "PreToolUse", "SessionStart":
             session.state = .working
-            if previous != .working { NotchBannerCenter.shared.dismiss(key: key) }
+            if previous != .working {
+                NotchBannerCenter.shared.dismiss(key: key)
+                NotchInbox.shared.resolve(key: key)
+            }
 
         case "PermissionRequest":
-            let tool = obj["tool_name"] as? String ?? "Araç"
+            let tool = obj["tool_name"] as? String ?? String(localized: "Tool")
             let detail = Self.describe(tool: tool, input: obj["tool_input"] as? [String: Any])
             session.state = .waitingPermission(tool: tool, detail: detail)
             if Defaults[.claudeNotifyPermission] {
                 announce(session, key: key, icon: "hand.raised.fill", tint: .orange,
-                         status: "İzin istiyor", detail: "\(tool): \(detail)", sticky: true)
+                         status: String(localized: "Needs permission"), detail: "\(tool): \(detail)", sticky: true, resolvable: true)
             }
 
         case "Notification":
@@ -241,10 +245,10 @@ final class ClaudeSessionsManager: ObservableObject {
             if type == "permission_prompt" || message.localizedCaseInsensitiveContains("permission") {
                 // PermissionRequest zaten bildirdiyse tekrar etme
                 if case .waitingPermission = session.state { break }
-                session.state = .waitingPermission(tool: "İzin", detail: message)
+                session.state = .waitingPermission(tool: String(localized: "Permission"), detail: message)
                 if Defaults[.claudeNotifyPermission] {
                     announce(session, key: key, icon: "hand.raised.fill", tint: .orange,
-                             status: "İzin istiyor", detail: message, sticky: true)
+                             status: String(localized: "Needs permission"), detail: message, sticky: true, resolvable: true)
                 }
             } else if type == "idle_prompt" {
                 if case .done = session.state {} else {
@@ -252,13 +256,13 @@ final class ClaudeSessionsManager: ObservableObject {
                 }
                 if Defaults[.claudeNotifyIdle] {
                     announce(session, key: key, icon: "ellipsis.bubble.fill", tint: .yellow,
-                             status: "Yanıt bekliyor", detail: message, sticky: false)
+                             status: String(localized: "Waiting for input"), detail: message, sticky: false)
                 }
             } else if !message.isEmpty {
                 session.state = .waitingInput(message: message)
                 if Defaults[.claudeNotifyIdle] {
                     announce(session, key: key, icon: "bell.fill", tint: .yellow,
-                             status: "Bildirim", detail: message, sticky: false)
+                             status: String(localized: "Notification"), detail: message, sticky: false)
                 }
             }
 
@@ -267,7 +271,7 @@ final class ClaudeSessionsManager: ObservableObject {
             session.state = .done(summary: summary)
             if Defaults[.claudeNotifyDone] {
                 announce(session, key: key, icon: "checkmark.circle.fill", tint: .green,
-                         status: "Bitti", detail: summary.isEmpty ? nil : summary, sticky: false)
+                         status: String(localized: "Done"), detail: summary.isEmpty ? nil : summary, sticky: false)
             } else {
                 NotchBannerCenter.shared.dismiss(key: key)
             }
@@ -284,7 +288,7 @@ final class ClaudeSessionsManager: ObservableObject {
     }
 
     private func announce(_ s: ClaudeSession, key: String, icon: String, tint: Color,
-                          status: String, detail: String?, sticky: Bool) {
+                          status: String, detail: String?, sticky: Bool, resolvable: Bool = false) {
         let base = Defaults[.claudeBannerSeconds]
         NotchBannerCenter.shared.show(
             NotchBanner(
@@ -294,11 +298,19 @@ final class ClaudeSessionsManager: ObservableObject {
                 title: s.project,
                 subtitle: status,
                 detail: detail,
-                badge: s.profile == "İş" ? "İş" : nil,
+                badge: s.isWork ? String(localized: "Work") : nil,
                 duration: sticky ? max(base * 3, 20) : base,
                 openView: .claude
             )
         )
+        if Defaults[.inboxEnabled] {
+            NotchInbox.shared.add(InboxItem(
+                sourceID: s.isWork ? "claude.work" : "claude.personal",
+                sourceName: s.isWork ? String(localized: "Claude (Work)") : String(localized: "Claude"),
+                symbol: "sparkle", tint: .orange,
+                title: "\(s.project) · \(status)", body: detail ?? "",
+                resolveKey: resolvable ? key : nil, claudeSessionID: s.id))
+        }
         if Defaults[.claudeSound] {
             NSSound(named: sticky ? "Funk" : "Glass")?.play()
         }

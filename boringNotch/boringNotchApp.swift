@@ -284,6 +284,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = WeatherManager.shared
         _ = ClipboardHistoryManager.shared
         _ = ClaudeSessionsManager.shared
+        _ = NotchInbox.shared
 
         NotificationCenter.default.addObserver(
             self,

@@ -16,6 +16,7 @@ struct NotchBanner: Identifiable, Equatable {
     var subtitle: String
     var detail: String? = nil
     var badge: String? = nil
+    var appBundleID: String? = nil  // show this app's icon instead of the symbol
     var duration: TimeInterval = 6
     var openView: NotchViews? = nil // tıklanınca açılacak sekme
 

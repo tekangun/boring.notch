@@ -149,7 +149,7 @@ struct WeatherHomeCard: View {
                 Text(verbatim: "↑\(weather.formatted(weather.high))  ↓\(weather.formatted(weather.low))")
                     .font(.system(size: 11, design: .rounded))
                     .foregroundStyle(.gray)
-                HStack(spacing: 7) {
+                HStack(spacing: 5) {
                     ForEach(weather.hourly.prefix(4)) { h in
                         VStack(spacing: 2) {
                             Text(h.time, format: .dateTime.hour(.twoDigits(amPM: .omitted)))

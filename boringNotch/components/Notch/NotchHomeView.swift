@@ -445,30 +445,32 @@ struct NotchHomeView: View {
         return vm.notchSize.width - 2 * side - 24
     }
 
+    private let homeWeatherWidth: CGFloat = 100
+    private var homeSpacing: CGFloat { (Defaults[.showCalendar] && (Defaults[.weatherEnabled] && Defaults[.weatherInHome] || shouldShowCamera)) ? 10 : 15 }
+
+    /// Music keeps at least `musicMin`; weather (100) and the calendar (140…215) share the rest.
     private var homeLayout: (weather: Bool, calendarWidth: CGFloat) {
-        let musicMin: CGFloat = 190
-        let spacing: CGFloat = (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15
-        var free = homeContentWidth - musicMin
-        if shouldShowCamera { free -= 120 + spacing }
-        let wantWeather = Defaults[.weatherEnabled] && Defaults[.weatherInHome]
-        guard Defaults[.showCalendar] else { return (wantWeather && free >= 112 + spacing, 0) }
+        let musicMin: CGFloat = 185
         let calMin: CGFloat = 140
-        // Keep the weather card only if the calendar still gets its minimum width.
-        let weather = wantWeather && free - (112 + spacing) >= calMin + spacing
-        if weather { free -= 112 + spacing }
-        return (weather, max(calMin, min(215, free - spacing)))
+        var free = homeContentWidth - musicMin
+        if shouldShowCamera { free -= 120 + homeSpacing }
+        let wantWeather = Defaults[.weatherEnabled] && Defaults[.weatherInHome]
+        guard Defaults[.showCalendar] else { return (wantWeather && free >= homeWeatherWidth + homeSpacing, 0) }
+        let weather = wantWeather && free - (homeWeatherWidth + homeSpacing) >= calMin + homeSpacing
+        if weather { free -= homeWeatherWidth + homeSpacing }
+        return (weather, max(calMin, min(215, free - homeSpacing)))
     }
 
     private var mainContent: some View {
         let layout = homeLayout
-        return HStack(alignment: .top, spacing: (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15) {
+        return HStack(alignment: .top, spacing: homeSpacing) {
             MusicPlayerView(albumArtNamespace: albumArtNamespace)
                 // narrower music player; the rest goes to the weather/calendar columns
                 .frame(maxWidth: (layout.weather || Defaults[.showCalendar] || shouldShowCamera) ? 250 : .infinity)
 
             if layout.weather {
                 WeatherHomeCard()
-                    .frame(width: 112)
+                    .frame(width: homeWeatherWidth)
                     .transition(.opacity)
             }
 

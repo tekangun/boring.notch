@@ -92,6 +92,9 @@ struct ContentView: View {
             } else if showsCenterSongTitle {
                 chinWidth += closedNotchCenterExtra
             }
+            if showsInboxCount {
+                chinWidth += 2 * (inboxPillWidth + 8)
+            }
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
             && !vm.hideOnClosed
@@ -160,6 +163,8 @@ struct ContentView: View {
         let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
         return t < main ? 0 : min(count - 1, 1 + Int((t - main) / other))
     }
+
+    private let inboxPillWidth: CGFloat = 26
 
     /// Unread notifications accumulate on the right side of the closed notch.
     private var showsInboxCount: Bool {
@@ -604,6 +609,9 @@ struct ContentView: View {
         let side = max(0, vm.effectiveClosedNotchHeight - 12)
         let text = state.artist.isEmpty ? state.title : state.title + " · " + state.artist
         HStack {
+            if showsInboxCount {
+                Color.clear.frame(width: inboxPillWidth)
+            }
             HStack(spacing: 8) {
                 SourceIcon(bundleID: state.bundleIdentifier.isEmpty ? nil : state.bundleIdentifier,
                            symbol: "play.rectangle.fill", size: side)
@@ -639,6 +647,9 @@ struct ContentView: View {
                     .foregroundStyle(.gray)
                     .frame(width: side, height: side)
             }
+            if showsInboxCount {
+                InboxCountPill(count: inbox.totalUnread).frame(width: inboxPillWidth)
+            }
         }
         .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
@@ -646,6 +657,9 @@ struct ContentView: View {
     @ViewBuilder
     func MusicLiveActivity() -> some View {
         HStack {
+          if showsInboxCount {
+              Color.clear.frame(width: inboxPillWidth)
+          }
           HStack(spacing: 8) {
             Image(nsImage: musicManager.albumArt)
                 .resizable()
@@ -819,18 +833,16 @@ struct ContentView: View {
                 alignment: .center
             )
           }
-        }
-        .overlay(alignment: .trailing) {
-            if showsInboxCount {
-                InboxCountPill(count: inbox.totalUnread)
-                    .scaleEffect(0.85)
-                    .offset(x: 14)
-                    .onTapGesture {
-                        coordinator.currentView = .inbox
-                        doOpen()
-                    }
-                    .transition(.scale.combined(with: .opacity))
-            }
+          if showsInboxCount {
+              InboxCountPill(count: inbox.totalUnread)
+                  .frame(width: inboxPillWidth)
+                  .contentShape(Rectangle())
+                  .onTapGesture {
+                      coordinator.currentView = .inbox
+                      doOpen()
+                  }
+                  .transition(.scale.combined(with: .opacity))
+          }
         }
         .frame(
             height: vm.effectiveClosedNotchHeight,

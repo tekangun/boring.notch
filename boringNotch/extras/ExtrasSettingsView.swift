@@ -24,8 +24,12 @@ struct ExtrasSettings: View {
     @Default(.openNotchWidthNoCamera) var widthNoCamera
 
     @Default(.weatherEnabled) var weatherEnabled
-    @Default(.weatherCity) var weatherCity
-    @Default(.weatherUseLocation) var weatherUseLocation
+    @Default(.weatherLocationMode) var weatherLocationMode
+    @Default(.weatherManualPlace) var weatherManualPlace
+    @State private var citySearch = ""
+    @State private var cityResults: [WeatherPlace] = []
+    @State private var searchingCity = false
+    @State private var searchTask: Task<Void, Never>?
     @Default(.weatherUnit) var weatherUnit
     @ObservedObject var weather = WeatherManager.shared
 
@@ -73,6 +77,20 @@ struct ExtrasSettings: View {
                 if on { if !badgeApps.contains(id) { badgeApps.append(id) } }
                 else { badgeApps.removeAll { $0 == id } }
             })
+    }
+
+    private func runCitySearch(immediately: Bool) {
+        searchTask?.cancel()
+        let query = citySearch
+        searchTask = Task {
+            if !immediately { try? await Task.sleep(for: .milliseconds(450)) }
+            guard !Task.isCancelled else { return }
+            searchingCity = true
+            let results = await WeatherManager.shared.search(query)
+            guard !Task.isCancelled else { return }
+            cityResults = results
+            searchingCity = false
+        }
     }
 
     var body: some View {
@@ -188,10 +206,42 @@ struct ExtrasSettings: View {
             // Weather
             Section {
                 Defaults.Toggle(key: .weatherEnabled) { Text("Show weather") }
-                Defaults.Toggle(key: .weatherUseLocation) { Text("Use my location") }
-                    .disabled(!weatherEnabled)
-                TextField(weatherUseLocation ? "City (if location is unavailable)" : "City", text: $weatherCity)
-                    .disabled(!weatherEnabled)
+                Picker("Location", selection: $weatherLocationMode) {
+                    ForEach(WeatherLocationMode.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!weatherEnabled)
+                if weatherLocationMode == .manual {
+                    HStack {
+                        Text("City")
+                        Spacer()
+                        Text(weatherManualPlace?.title ?? String(localized: "Not chosen"))
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        TextField("Search for a city", text: $citySearch)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { runCitySearch(immediately: true) }
+                            .onChange(of: citySearch) { _, _ in runCitySearch(immediately: false) }
+                        if searchingCity { ProgressView().controlSize(.small) }
+                    }
+                    ForEach(cityResults) { place in
+                        Button {
+                            weatherManualPlace = place
+                            cityResults = []
+                            citySearch = ""
+                        } label: {
+                            HStack {
+                                Image(systemName: place == weatherManualPlace ? "checkmark.circle.fill" : "mappin.circle")
+                                    .foregroundStyle(place == weatherManualPlace ? Color.accentColor : .secondary)
+                                Text(verbatim: place.title)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 Picker("Unit", selection: $weatherUnit) {
                     ForEach(TemperatureUnit.allCases) { Text(verbatim: $0.rawValue).tag($0) }
                 }
@@ -213,7 +263,7 @@ struct ExtrasSettings: View {
             } header: {
                 Text("Weather")
             } footer: {
-                Text("Data: Open-Meteo (no key needed), refreshed every 30 minutes. Location is used only to look up the weather; if permission is denied the city above is used.")
+                Text("Data: Open-Meteo (no key needed), refreshed every 30 minutes. Location is used only to look up the weather. Macs find their location through nearby Wi-Fi networks, so Wi-Fi must be on (it doesn't need to be connected). When the location can't be found, the last known location is used. You can also choose a city manually.")
             }
 
             // Tools

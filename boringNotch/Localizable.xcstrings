@@ -25104,6 +25104,96 @@
           }
         }
       }
+    },
+    "Data: Open-Meteo (no key needed), refreshed every 30 minutes. Location is used only to look up the weather. Macs find their location through nearby Wi-Fi networks, so Wi-Fi must be on (it doesn't need to be connected). When the location can't be found, the last known location is used, then the city above." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri: Open-Meteo (anahtar gerekmez), 30 dakikada bir yenilenir. Konum yalnız hava durumu için kullanılır. Mac konumunu yakındaki Wi-Fi ağlarından bulur; bu yüzden Wi-Fi açık olmalı (bağlanmak gerekmez). Konum bulunamazsa son bilinen konum, o da yoksa yukarıdaki şehir kullanılır."
+          }
+        }
+      }
+    },
+    "Data: Open-Meteo (no key needed), refreshed every 30 minutes. Location is used only to look up the weather. Macs find their location through nearby Wi-Fi networks, so Wi-Fi must be on (it doesn't need to be connected). When the location can't be found, the last known location is used. You can also choose a city manually." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri: Open-Meteo (anahtar gerekmez), 30 dakikada bir yenilenir. Konum yalnız hava durumu için kullanılır. Mac konumunu yakındaki Wi-Fi ağlarından bulur; bu yüzden Wi-Fi açık olmalı (bağlanmak gerekmez). Konum bulunamazsa son bilinen konum kullanılır. İstersen şehri elle de seçebilirsin."
+          }
+        }
+      }
+    },
+    "My location" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konumum"
+          }
+        }
+      }
+    },
+    "Choose a city" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şehir seç"
+          }
+        }
+      }
+    },
+    "Location" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum"
+          }
+        }
+      }
+    },
+    "Not chosen" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilmedi"
+          }
+        }
+      }
+    },
+    "Search for a city" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şehir ara"
+          }
+        }
+      }
+    },
+    "Choose a city in Settings" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlardan şehir seç"
+          }
+        }
+      }
+    },
+    "Location unavailable. Is Wi-Fi on? You can also choose a city in Settings." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum bulunamadı. Wi-Fi açık mı? Ayarlardan şehri elle de seçebilirsin."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

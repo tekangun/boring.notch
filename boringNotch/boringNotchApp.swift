@@ -285,6 +285,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = ClipboardHistoryManager.shared
         _ = ClaudeSessionsManager.shared
         _ = NotchInbox.shared
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            PermissionsBootstrap.run()
+        }
 
         NotificationCenter.default.addObserver(
             self,

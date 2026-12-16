@@ -185,6 +185,10 @@ final class ClaudeSessionsManager: ObservableObject {
                     "host": s.hostBundleID ?? ""]
         }
         var obj: [String: Any] = ["sessions": list]
+        let w = WeatherManager.shared
+        obj["weather"] = ["city": w.cityName, "usingLocation": w.usingLocation, "error": w.errorText ?? "",
+                          "temperature": w.temperature ?? -999]
+        obj["location"] = LocationProvider.shared.debugInfo
         if let b = NotchBannerCenter.shared.current {
             obj["banner"] = ["title": b.title, "subtitle": b.subtitle, "detail": b.detail ?? ""]
         }

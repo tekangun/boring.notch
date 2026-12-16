@@ -40,11 +40,10 @@ final class WeatherManager: ObservableObject {
     private var cachedCoords: (query: String, lat: Double, lon: Double, name: String)?
 
     private init() {
-        Defaults.publisher(.weatherCity, options: [])
-            .debounce(for: .seconds(1.5), scheduler: RunLoop.main)
+        Defaults.publisher(.weatherManualPlace, options: [])
             .sink { [weak self] _ in Task { await self?.refresh() } }
             .store(in: &cancellables)
-        Defaults.publisher(.weatherUseLocation, options: [])
+        Defaults.publisher(.weatherLocationMode, options: [])
             .sink { [weak self] _ in Task { await self?.refresh() } }
             .store(in: &cancellables)
         Defaults.publisher(.weatherUnit, options: [])
@@ -86,35 +85,52 @@ final class WeatherManager: ObservableObject {
     func refresh() async {
         guard Defaults[.weatherEnabled] else { return }
 
-        // Prefer the Mac's location; fall back to the city from Settings.
-        if Defaults[.weatherUseLocation], let loc = await LocationProvider.shared.currentLocation() {
+        // Manual city, or the Mac's location (then the last location it found).
+        if Defaults[.weatherLocationMode] == .manual {
+            usingLocation = false
+            guard let place = Defaults[.weatherManualPlace] else {
+                errorText = String(localized: "Choose a city in Settings")
+                return
+            }
             do {
-                try await fetch(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude)
-                cityName = await LocationProvider.shared.placeName(for: loc) ?? String(localized: "Current location")
-                usingLocation = true
+                try await fetch(lat: place.latitude, lon: place.longitude)
+                cityName = place.name
                 errorText = nil
                 lastUpdate = Date()
-                return
             } catch {
-                // fall through to the city
+                errorText = String(localized: "Couldn't load weather")
+            }
+            return
+        }
+
+        do { // automatic
+            if let loc = await LocationProvider.shared.currentLocation() {
+                do {
+                    try await fetch(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude)
+                    let name = await LocationProvider.shared.placeName(for: loc) ?? String(localized: "Current location")
+                    cityName = name
+                    usingLocation = true
+                    errorText = nil
+                    lastUpdate = Date()
+                    Defaults[.weatherLastLocation] = "\(loc.coordinate.latitude),\(loc.coordinate.longitude),\(Date().timeIntervalSince1970),\(name)"
+                    return
+                } catch {}
+            }
+            let parts = Defaults[.weatherLastLocation].split(separator: ",", maxSplits: 3).map(String.init)
+            if parts.count == 4, let lat = Double(parts[0]), let lon = Double(parts[1]),
+               let ts = Double(parts[2]), Date().timeIntervalSince1970 - ts < 30 * 86400 {
+                do {
+                    try await fetch(lat: lat, lon: lon)
+                    cityName = parts[3]
+                    usingLocation = true
+                    errorText = nil
+                    lastUpdate = Date()
+                    return
+                } catch {}
             }
         }
         usingLocation = false
-
-        let query = Defaults[.weatherCity].trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else {
-            errorText = String(localized: "Enter a city in Settings")
-            return
-        }
-        do {
-            let coords = try await resolve(query)
-            try await fetch(lat: coords.lat, lon: coords.lon)
-            cityName = coords.name
-            errorText = nil
-            lastUpdate = Date()
-        } catch {
-            errorText = (error as? WeatherError)?.text ?? String(localized: "Couldn't load weather")
-        }
+        errorText = String(localized: "Location unavailable. Is Wi-Fi on? You can also choose a city in Settings.")
     }
 
     private enum WeatherError: Error {
@@ -122,25 +138,30 @@ final class WeatherManager: ObservableObject {
         var text: String { String(localized: "City not found") }
     }
 
-    private func resolve(_ query: String) async throws -> (lat: Double, lon: Double, name: String) {
-        if let c = cachedCoords, c.query == query { return (c.lat, c.lon, c.name) }
+    /// City search for the manual picker (Open-Meteo geocoding).
+    func search(_ query: String) async -> [WeatherPlace] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return [] }
         var comps = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
         comps.queryItems = [
-            .init(name: "name", value: query),
-            .init(name: "count", value: "1"),
+            .init(name: "name", value: q),
+            .init(name: "count", value: "10"),
             .init(name: "language", value: Locale.current.language.languageCode?.identifier ?? "en"),
             .init(name: "format", value: "json"),
         ]
-        let (data, _) = try await URLSession.shared.data(from: comps.url!)
         struct Geo: Decodable {
-            struct R: Decodable { let latitude: Double; let longitude: Double; let name: String }
+            struct R: Decodable {
+                let latitude: Double; let longitude: Double; let name: String
+                let admin1: String?; let country: String?
+            }
             let results: [R]?
         }
-        guard let r = try JSONDecoder().decode(Geo.self, from: data).results?.first else {
-            throw WeatherError.cityNotFound
+        guard let (data, _) = try? await URLSession.shared.data(from: comps.url!),
+              let geo = try? JSONDecoder().decode(Geo.self, from: data) else { return [] }
+        return (geo.results ?? []).map {
+            WeatherPlace(name: $0.name, region: $0.admin1 ?? "", country: $0.country ?? "",
+                         latitude: $0.latitude, longitude: $0.longitude)
         }
-        cachedCoords = (query, r.latitude, r.longitude, r.name)
-        return (r.latitude, r.longitude, r.name)
     }
 
     private func fetch(lat: Double, lon: Double) async throws {

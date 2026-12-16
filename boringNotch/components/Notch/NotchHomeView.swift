@@ -439,11 +439,34 @@ struct NotchHomeView: View {
         Defaults[.showMirror] && webcamManager.cameraAvailable && vm.isCameraExpanded
     }
 
-    private var mainContent: some View {
-        HStack(alignment: .top, spacing: (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15) {
-            MusicPlayerView(albumArtNamespace: albumArtNamespace)
+    // Personal fork: fit the columns into the (narrower, configurable) open notch.
+    private var homeContentWidth: CGFloat {
+        let side = Defaults[.cornerRadiusScaling] ? cornerRadiusInsets.opened.top : cornerRadiusInsets.opened.bottom
+        return vm.notchSize.width - 2 * side - 24
+    }
 
-            if Defaults[.weatherEnabled] && Defaults[.weatherInHome] {
+    private var homeLayout: (weather: Bool, calendarWidth: CGFloat) {
+        let musicMin: CGFloat = 190
+        let spacing: CGFloat = (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15
+        var free = homeContentWidth - musicMin
+        if shouldShowCamera { free -= 120 + spacing }
+        let wantWeather = Defaults[.weatherEnabled] && Defaults[.weatherInHome]
+        guard Defaults[.showCalendar] else { return (wantWeather && free >= 112 + spacing, 0) }
+        let calMin: CGFloat = 140
+        // Keep the weather card only if the calendar still gets its minimum width.
+        let weather = wantWeather && free - (112 + spacing) >= calMin + spacing
+        if weather { free -= 112 + spacing }
+        return (weather, max(calMin, min(215, free - spacing)))
+    }
+
+    private var mainContent: some View {
+        let layout = homeLayout
+        return HStack(alignment: .top, spacing: (shouldShowCamera && Defaults[.showCalendar]) ? 10 : 15) {
+            MusicPlayerView(albumArtNamespace: albumArtNamespace)
+                // narrower music player; the rest goes to the weather/calendar columns
+                .frame(maxWidth: (layout.weather || Defaults[.showCalendar] || shouldShowCamera) ? 250 : .infinity)
+
+            if layout.weather {
                 WeatherHomeCard()
                     .frame(width: 112)
                     .transition(.opacity)
@@ -451,7 +474,7 @@ struct NotchHomeView: View {
 
             if Defaults[.showCalendar] {
                 CalendarView()
-                    .frame(width: (shouldShowCamera || (Defaults[.weatherEnabled] && Defaults[.weatherInHome])) ? 170 : 215)
+                    .frame(width: layout.calendarWidth)
                     .onHover { isHovering in
                         vm.isHoveringCalendar = isHovering
                     }

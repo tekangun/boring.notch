@@ -24,6 +24,25 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
+    /// Diagnostics for /status.
+    var debugInfo: [String: Any] {
+        [
+            "servicesEnabled": CLLocationManager.locationServicesEnabled(),
+            "authorization": manager.authorizationStatus.rawValue,
+            "hasLocation": lastLocation != nil,
+            "lastError": lastError ?? "",
+            "place": lastPlaceName ?? "",
+        ]
+    }
+    private(set) var lastError: String?
+
+    /// Ask for permission up front (first launch) so the prompt doesn't appear later.
+    func requestPermissionIfNeeded() {
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestAlwaysAuthorization()
+        }
+    }
+
     var isDenied: Bool {
         let s = manager.authorizationStatus
         return s == .denied || s == .restricted
@@ -93,6 +112,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in self.finish(nil) }
+        Task { @MainActor in
+            self.lastError = error.localizedDescription
+            self.finish(nil)
+        }
     }
 }

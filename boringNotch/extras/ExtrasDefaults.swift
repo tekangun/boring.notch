@@ -68,6 +68,35 @@ enum IdlePlayer: String, CaseIterable, Identifiable, Defaults.Serializable {
     }
 }
 
+/// Where the weather location comes from.
+enum WeatherLocationMode: String, CaseIterable, Identifiable, Defaults.Serializable {
+    case automatic
+    case manual
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .automatic: return String(localized: "My location")
+        case .manual: return String(localized: "Choose a city")
+        }
+    }
+}
+
+/// A place chosen manually for the weather.
+struct WeatherPlace: Codable, Hashable, Identifiable, Defaults.Serializable {
+    var name: String
+    var region: String
+    var country: String
+    var latitude: Double
+    var longitude: Double
+    var id: String { "\(latitude),\(longitude)" }
+    var title: String {
+        var parts = [name]
+        if !region.isEmpty && region != name { parts.append(region) }
+        if !country.isEmpty { parts.append(country) }
+        return parts.joined(separator: ", ")
+    }
+}
+
 /// Where the song title goes in the closed notch.
 enum ClosedTitlePlacement: String, CaseIterable, Identifiable, Defaults.Serializable {
     case automatic
@@ -108,8 +137,11 @@ extension Defaults.Keys {
 
     // MARK: Weather
     static let weatherEnabled = Key<Bool>("weatherEnabled", default: true)
-    static let weatherUseLocation = Key<Bool>("weatherUseLocation", default: true)
-    static let weatherCity = Key<String>("weatherCity", default: "İstanbul")
+    static let weatherLocationMode = Key<WeatherLocationMode>("weatherLocationMode", default: .automatic)
+    static let weatherManualPlace = Key<WeatherPlace?>("weatherManualPlace", default: nil)
+    /// Last location CoreLocation found ("lat,lon,name,timestamp"), used when it can't locate now
+    /// (e.g. a Mac mini on Ethernet with Wi-Fi off).
+    static let weatherLastLocation = Key<String>("weatherLastLocation", default: "")
     static let weatherUnit = Key<TemperatureUnit>("weatherUnit", default: .celsius)
     static let weatherInHeader = Key<Bool>("weatherInHeader", default: true)
     static let weatherInHome = Key<Bool>("weatherInHome", default: true)

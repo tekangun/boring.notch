@@ -93,7 +93,7 @@ struct ContentView: View {
                 chinWidth += closedNotchCenterExtra
             }
             if showsInboxCount {
-                chinWidth += 2 * (inboxPillWidth + 8)
+                chinWidth += inboxPillSlot
             }
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
@@ -165,6 +165,22 @@ struct ContentView: View {
     }
 
     private let inboxPillWidth: CGFloat = 26
+    private var inboxPillSlot: CGFloat { inboxPillWidth + 6 }
+
+    /// Closed notch currently shows the music live activity (carousel).
+    private var musicActivityVisible: Bool {
+        vm.notchState == .closed && !vm.hideOnClosed && bannerCenter.current == nil
+            && !(coordinator.expandingView.type == .battery && coordinator.expandingView.show && Defaults[.showPowerStatusNotifications])
+            && !(coordinator.sneakPeek.show && Defaults[.inlineHUD] && coordinator.sneakPeek.type != .music && coordinator.sneakPeek.type != .battery)
+            && (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
+            && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled
+    }
+
+    /// The unread pill only grows the notch to the right: shift the whole notch
+    /// by half the slot so the music card and the middle stay where they were.
+    private var inboxShift: CGFloat {
+        (showsInboxCount && musicActivityVisible) ? inboxPillSlot / 2 : 0
+    }
 
     /// Unread notifications accumulate on the right side of the closed notch.
     private var showsInboxCount: Bool {
@@ -253,6 +269,8 @@ struct ContentView: View {
                     )
                 
                 mainLayout
+                    .offset(x: inboxShift)
+                    .animation(.smooth, value: inboxShift)
                     .opacity(idleHidden ? (autoHideStyle == .hide ? 0.001 : autoHideFadeOpacity) : 1)
                     .scaleEffect(idleHidden && autoHideStyle == .hide ? 0.85 : 1, anchor: .top)
                     .onChange(of: hasActiveContent, initial: true) { _, _ in updateIdleHidden() }
@@ -571,6 +589,24 @@ struct ContentView: View {
 
     @ViewBuilder
     func ClosedMusicCarousel() -> some View {
+        ClosedMusicCards()
+            .padding(.trailing, showsInboxCount ? inboxPillSlot : 0)
+            .overlay(alignment: .trailing) {
+                if showsInboxCount {
+                    InboxCountPill(count: inbox.totalUnread)
+                        .frame(width: inboxPillWidth)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            coordinator.currentView = .inbox
+                            doOpen()
+                        }
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+    }
+
+    @ViewBuilder
+    func ClosedMusicCards() -> some View {
         let cards = closedCards
         if cards.count <= 1 {
             MusicLiveActivity()
@@ -609,9 +645,6 @@ struct ContentView: View {
         let side = max(0, vm.effectiveClosedNotchHeight - 12)
         let text = state.artist.isEmpty ? state.title : state.title + " · " + state.artist
         HStack {
-            if showsInboxCount {
-                Color.clear.frame(width: inboxPillWidth)
-            }
             HStack(spacing: 8) {
                 SourceIcon(bundleID: state.bundleIdentifier.isEmpty ? nil : state.bundleIdentifier,
                            symbol: "play.rectangle.fill", size: side)
@@ -647,9 +680,6 @@ struct ContentView: View {
                     .foregroundStyle(.gray)
                     .frame(width: side, height: side)
             }
-            if showsInboxCount {
-                InboxCountPill(count: inbox.totalUnread).frame(width: inboxPillWidth)
-            }
         }
         .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
@@ -657,9 +687,6 @@ struct ContentView: View {
     @ViewBuilder
     func MusicLiveActivity() -> some View {
         HStack {
-          if showsInboxCount {
-              Color.clear.frame(width: inboxPillWidth)
-          }
           HStack(spacing: 8) {
             Image(nsImage: musicManager.albumArt)
                 .resizable()
@@ -832,16 +859,6 @@ struct ContentView: View {
                 ),
                 alignment: .center
             )
-          }
-          if showsInboxCount {
-              InboxCountPill(count: inbox.totalUnread)
-                  .frame(width: inboxPillWidth)
-                  .contentShape(Rectangle())
-                  .onTapGesture {
-                      coordinator.currentView = .inbox
-                      doOpen()
-                  }
-                  .transition(.scale.combined(with: .opacity))
           }
         }
         .frame(

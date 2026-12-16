@@ -29,6 +29,11 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         return s == .denied || s == .restricted
     }
 
+    private var isAuthorized: Bool {
+        let s = manager.authorizationStatus
+        return s != .notDetermined && s != .denied && s != .restricted
+    }
+
     /// Current location (cached for 20 minutes).
     func currentLocation() async -> CLLocation? {
         if let l = lastLocation, Date().timeIntervalSince(l.timestamp) < 20 * 60 { return l }
@@ -37,7 +42,8 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             waiters.append(cont)
             if waiters.count == 1 {
                 if manager.authorizationStatus == .notDetermined {
-                    manager.requestWhenInUseAuthorization()
+                    // "Always" so the weather can refresh in the background without asking again.
+                    manager.requestAlwaysAuthorization()
                 } else {
                     manager.requestLocation()
                 }
@@ -68,14 +74,15 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
-            guard !self.waiters.isEmpty else { return }
-            switch manager.authorizationStatus {
-            case .authorized, .authorizedAlways:
+            guard !self.waiters.isEmpty else {
+                // Permission granted later (e.g. in System Settings): refresh the weather now.
+                if self.isAuthorized { await WeatherManager.shared.refresh() }
+                return
+            }
+            if self.isAuthorized {
                 manager.requestLocation()
-            case .denied, .restricted:
+            } else if self.isDenied {
                 self.finish(nil)
-            default:
-                break
             }
         }
     }

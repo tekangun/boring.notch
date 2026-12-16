@@ -144,6 +144,17 @@ final class ClaudeSessionsManager: ObservableObject {
             if let data { buf.append(data) }
 
             if let request = HTTPRequest.parse(buf) {
+                if request.method == "GET" && request.path.hasPrefix("/snapshot") {
+                    let query = request.path.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
+                    Task { @MainActor in
+                        if let png = await DebugSnapshot.capture(query: query) {
+                            respond(conn, status: "200 OK", body: png)
+                        } else {
+                            respond(conn, status: "404 Not Found")
+                        }
+                    }
+                    return
+                }
                 if request.method == "GET" && request.path.hasPrefix("/status") {
                     Task { @MainActor in
                         let body = ClaudeSessionsManager.shared.statusJSON()

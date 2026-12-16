@@ -285,6 +285,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = ClipboardHistoryManager.shared
         _ = ClaudeSessionsManager.shared
         _ = NotchInbox.shared
+        DebugSnapshot.viewModel = vm
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             PermissionsBootstrap.run()
         }

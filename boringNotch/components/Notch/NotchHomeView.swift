@@ -15,11 +15,21 @@ import SwiftUI
 struct MusicPlayerView: View {
     @EnvironmentObject var vm: BoringViewModel
     let albumArtNamespace: Namespace.ID
+    /// Personal fork: when set, the album art is limited to this size and the
+    /// controls drop to the core buttons if they get narrow.
+    var artSize: CGFloat? = nil
+    var compactControls: Bool = false
 
     var body: some View {
-        HStack {
-            AlbumArtView(vm: vm, albumArtNamespace: albumArtNamespace).padding(.all, 5)
-            MusicControlsView().drawingGroup().compositingGroup()
+        HStack(spacing: artSize == nil ? nil : 6) {
+            if let artSize {
+                AlbumArtView(vm: vm, albumArtNamespace: albumArtNamespace)
+                    .frame(width: artSize, height: artSize)
+                    .padding(.vertical, 5)
+            } else {
+                AlbumArtView(vm: vm, albumArtNamespace: albumArtNamespace).padding(.all, 5)
+            }
+            MusicControlsView(compact: compactControls).drawingGroup().compositingGroup()
         }
     }
 }
@@ -110,6 +120,7 @@ struct AlbumArtView: View {
 }
 
 struct MusicControlsView: View {
+    var compact: Bool = false
     @ObservedObject var musicManager = MusicManager.shared
         @EnvironmentObject var vm: BoringViewModel
         @ObservedObject var webcamManager = WebcamManager.shared
@@ -228,6 +239,11 @@ struct MusicControlsView: View {
         )
         let padded = slotConfig.padded(to: sanitizedLimit, filler: .none)
         let result = Array(padded.prefix(sanitizedLimit))
+        if compact {
+            // narrow column: keep only the transport buttons
+            let core = result.filter { [.previous, .playPause, .next].contains($0) }
+            return core.isEmpty ? [.previous, .playPause, .next] : core
+        }
         // If calendar and camera are both visible alongside music, hide the edge slots
         let shouldHideEdges = Defaults[.showCalendar] && Defaults[.showMirror] && webcamManager.cameraAvailable && vm.isCameraExpanded
         if shouldHideEdges && result.count >= 5 {
@@ -445,28 +461,49 @@ struct NotchHomeView: View {
         return vm.notchSize.width - 2 * side - 24
     }
 
-    private let homeWeatherWidth: CGFloat = 100
-    private var homeSpacing: CGFloat { (Defaults[.showCalendar] && (Defaults[.weatherEnabled] && Defaults[.weatherInHome] || shouldShowCamera)) ? 10 : 15 }
+    private let homeWeatherWidth: CGFloat = 96
+    private let homeSpacing: CGFloat = 12
+    private let musicMinWidth: CGFloat = 236
+    private let cameraWidth: CGFloat = 120
 
-    /// Music keeps at least `musicMin`; weather (100) and the calendar (140…215) share the rest.
-    private var homeLayout: (weather: Bool, calendarWidth: CGFloat) {
-        let musicMin: CGFloat = 185
-        let calMin: CGFloat = 140
-        var free = homeContentWidth - musicMin
-        if shouldShowCamera { free -= 120 + homeSpacing }
+    private struct HomeLayout {
+        var music: CGFloat
+        var weather: Bool
+        var calendar: CGFloat
+    }
+
+    /// Every column gets an explicit width so the row can never be wider than the notch:
+    /// music keeps at least `musicMinWidth`, the calendar gets 150…210, weather 96 if it still fits.
+    private var homeLayout: HomeLayout {
+        let total = homeContentWidth
+        var free = total
+        if shouldShowCamera { free -= cameraWidth + homeSpacing }
         let wantWeather = Defaults[.weatherEnabled] && Defaults[.weatherInHome]
-        guard Defaults[.showCalendar] else { return (wantWeather && free >= homeWeatherWidth + homeSpacing, 0) }
-        let weather = wantWeather && free - (homeWeatherWidth + homeSpacing) >= calMin + homeSpacing
+        let showCal = Defaults[.showCalendar]
+        let calMin: CGFloat = 150, calMax: CGFloat = 210
+
+        var weather = false
+        if wantWeather {
+            let need = musicMinWidth + homeWeatherWidth + homeSpacing + (showCal ? calMin + homeSpacing : 0)
+            weather = free >= need
+        }
         if weather { free -= homeWeatherWidth + homeSpacing }
-        return (weather, max(calMin, min(215, free - homeSpacing)))
+        var cal: CGFloat = 0
+        if showCal {
+            cal = max(min(calMax, free - homeSpacing - musicMinWidth), min(calMin, free * 0.4))
+            free -= cal + homeSpacing
+        }
+        return HomeLayout(music: max(free, 120), weather: weather, calendar: cal)
     }
 
     private var mainContent: some View {
         let layout = homeLayout
+        let crowded = layout.weather || layout.calendar > 0 || shouldShowCamera
+        let art: CGFloat? = crowded ? min(100, layout.music * 0.4) : nil
+        let controlsWidth = layout.music - (art ?? 110) - 16
         return HStack(alignment: .top, spacing: homeSpacing) {
-            MusicPlayerView(albumArtNamespace: albumArtNamespace)
-                // narrower music player; the rest goes to the weather/calendar columns
-                .frame(maxWidth: (layout.weather || Defaults[.showCalendar] || shouldShowCamera) ? 250 : .infinity)
+            MusicPlayerView(albumArtNamespace: albumArtNamespace, artSize: art, compactControls: controlsWidth < 184)
+                .frame(width: layout.music, alignment: .leading)
 
             if layout.weather {
                 WeatherHomeCard()
@@ -474,9 +511,10 @@ struct NotchHomeView: View {
                     .transition(.opacity)
             }
 
-            if Defaults[.showCalendar] {
+            if layout.calendar > 0 {
                 CalendarView()
-                    .frame(width: layout.calendarWidth)
+                    .frame(width: layout.calendar)
+                    .clipped()
                     .onHover { isHovering in
                         vm.isHoveringCalendar = isHovering
                     }
@@ -487,11 +525,13 @@ struct NotchHomeView: View {
             if shouldShowCamera {
                 CameraPreviewView(webcamManager: webcamManager)
                     .scaledToFit()
+                    .frame(width: cameraWidth)
                     .opacity(vm.notchState == .closed ? 0 : 1)
                     .blur(radius: vm.notchState == .closed ? 20 : 0)
                     .animation(.interactiveSpring(response: 0.32, dampingFraction: 0.76, blendDuration: 0), value: shouldShowCamera)
             }
         }
+        .frame(width: homeContentWidth, alignment: .leading)
         .transition(.asymmetric(insertion: .opacity.combined(with: .move(edge: .top)), removal: .opacity))
         .blur(radius: vm.notchState == .closed ? 30 : 0)
     }

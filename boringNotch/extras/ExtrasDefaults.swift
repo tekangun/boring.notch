@@ -133,7 +133,7 @@ extension Defaults.Keys {
     static let openNotchWidthMode = Key<OpenNotchWidthMode>("openNotchWidthMode2", default: .automatic)
     static let openNotchWidth = Key<CGFloat>("openNotchWidth", default: 540)
     static let openNotchWidthWithCamera = Key<CGFloat>("openNotchWidthWithCamera", default: 620)
-    static let openNotchWidthNoCamera = Key<CGFloat>("openNotchWidthNoCamera", default: 520)
+    static let openNotchWidthNoCamera = Key<CGFloat>("openNotchWidthNoCamera", default: 580)
 
     // MARK: Weather
     static let weatherEnabled = Key<Bool>("weatherEnabled", default: true)

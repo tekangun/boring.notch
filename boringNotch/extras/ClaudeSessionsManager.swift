@@ -416,3 +416,12 @@ struct HTTPRequest {
                            headers: headers, body: body)
     }
 }
+
+extension ClaudeSessionsManager {
+    /// Screenshots only: replaces the session list and returns the previous one.
+    func swapSessionsForDemo(_ new: [ClaudeSession]) -> [ClaudeSession] {
+        let old = sessions
+        sessions = new
+        return old
+    }
+}

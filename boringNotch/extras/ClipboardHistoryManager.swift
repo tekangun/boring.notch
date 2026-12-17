@@ -148,3 +148,12 @@ final class ClipboardHistoryManager: ObservableObject {
         items.removeAll()
     }
 }
+
+extension ClipboardHistoryManager {
+    /// Screenshots only: replaces the history and returns the previous one.
+    func swapItemsForDemo(_ new: [ClipboardItem]) -> [ClipboardItem] {
+        let old = items
+        items = new
+        return old
+    }
+}

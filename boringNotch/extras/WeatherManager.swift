@@ -273,3 +273,12 @@ final class WeatherManager: ObservableObject {
         }
     }
 }
+
+extension WeatherManager {
+    /// Screenshots only: replaces the shown place name and returns the previous one.
+    func swapCityForDemo(_ name: String) -> String {
+        let old = cityName
+        cityName = name
+        return old
+    }
+}

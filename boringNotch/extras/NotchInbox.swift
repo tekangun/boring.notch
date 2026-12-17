@@ -55,6 +55,8 @@ final class NotchInbox: ObservableObject {
     static let shared = NotchInbox()
 
     @Published private(set) var items: [InboxItem] = []
+    /// README screenshots: real data is swapped out while true (see DebugSnapshot).
+    var demoMode = false
     @Published private(set) var badges: [AppBadge] = []
     /// Badge counts the user has already seen (opening the inbox updates this).
     @Published private(set) var seenBadgeCounts: [String: Int] = [:]
@@ -176,6 +178,7 @@ final class NotchInbox: ObservableObject {
     }
 
     private func pollBadges() async {
+        if demoMode { return }
         guard Defaults[.appBadgesEnabled] else {
             if !badges.isEmpty { badges = [] }
             return
@@ -217,6 +220,7 @@ final class NotchInbox: ObservableObject {
     }
 
     private func pollBanners() async {
+        if demoMode { return }
         guard Defaults[.systemNotificationCapture] else { return }
         let json = await XPCHelperClient.shared.notificationBannersJSON()
         guard let data = json.data(using: .utf8),
@@ -282,5 +286,22 @@ final class NotchInbox: ObservableObject {
         let title = parts.first ?? appName
         let body = parts.dropFirst().joined(separator: " ")
         return (appName, bundleID, title, body)
+    }
+}
+
+extension NotchInbox {
+    /// Swaps the visible data (for screenshots) and returns the previous values.
+    func swapForDemo(items newItems: [InboxItem], badges newBadges: [AppBadge]) -> ([InboxItem], [AppBadge], [String: Int]) {
+        let old = (items, badges, seenBadgeCounts)
+        items = newItems
+        badges = newBadges
+        seenBadgeCounts = [:]
+        return old
+    }
+
+    func restoreFromDemo(_ old: ([InboxItem], [AppBadge], [String: Int])) {
+        items = old.0
+        badges = old.1
+        seenBadgeCounts = old.2
     }
 }

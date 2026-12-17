@@ -43,7 +43,7 @@ private struct PillButton: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 if let icon { Image(systemName: icon) }
-                Text(title)
+                Text(title).lineLimit(1).fixedSize()
             }
             .font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 10)
@@ -422,6 +422,8 @@ struct TimerTabView: View {
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 6).padding(.vertical, 4)
                     .background(Capsule().fill(Color.white.opacity(0.1)))
                 }

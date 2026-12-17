@@ -170,6 +170,8 @@ extension Defaults.Keys {
 
     // MARK: Notifications inbox
     static let inboxEnabled = Key<Bool>("inboxEnabled", default: true)
+    /// Switching to an app marks what came from it as read.
+    static let inboxMarkReadOnActivate = Key<Bool>("inboxMarkReadOnActivate", default: true)
     static let appBadgesEnabled = Key<Bool>("appBadgesEnabled", default: true)
     static let badgeApps = Key<[String]>("badgeApps", default: [
         "net.whatsapp.WhatsApp",

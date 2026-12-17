@@ -203,6 +203,10 @@ final class ClaudeSessionsManager: ObservableObject {
         if let b = NotchBannerCenter.shared.current {
             obj["banner"] = ["title": b.title, "subtitle": b.subtitle, "detail": b.detail ?? ""]
         }
+        let inbox = NotchInbox.shared
+        obj["inbox"] = ["unread": inbox.totalUnread,
+                        "items": inbox.items.prefix(10).map { ["source": $0.sourceName, "title": $0.title, "read": $0.read] },
+                        "badges": inbox.badges.map { ["app": $0.title, "count": $0.count, "seen": inbox.seenBadgeCounts[$0.id] ?? 0] }]
         return (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? Data("{}".utf8)
     }
 
@@ -236,6 +240,7 @@ final class ClaudeSessionsManager: ObservableObject {
             sessions.removeAll { $0.id == sessionID }
             NotchBannerCenter.shared.dismiss(key: key)
             NotchInbox.shared.resolve(key: key)
+            NotchInbox.shared.markClaudeSessionHandled(sessionID)
             return
 
         case "UserPromptSubmit", "PostToolUse", "PreToolUse", "SessionStart":
@@ -243,6 +248,10 @@ final class ClaudeSessionsManager: ObservableObject {
             if previous != .working {
                 NotchBannerCenter.shared.dismiss(key: key)
                 NotchInbox.shared.resolve(key: key)
+            }
+            // The user wrote in this session (or approved a tool): what it reported before is handled.
+            if event == "UserPromptSubmit" || previous != .working {
+                NotchInbox.shared.markClaudeSessionHandled(sessionID)
             }
 
         case "PermissionRequest":
@@ -266,9 +275,9 @@ final class ClaudeSessionsManager: ObservableObject {
                              status: String(localized: "Needs permission"), detail: message, sticky: true, resolvable: true)
                 }
             } else if type == "idle_prompt" {
-                if case .done = session.state {} else {
-                    session.state = .waitingInput(message: message)
-                }
+                // After "Done" Claude also sends an idle reminder: that would be a duplicate.
+                if case .done = session.state { break }
+                session.state = .waitingInput(message: message)
                 if Defaults[.claudeNotifyIdle] {
                     announce(session, key: key, icon: "ellipsis.bubble.fill", tint: .yellow,
                              status: String(localized: "Waiting for input"), detail: message, sticky: false)

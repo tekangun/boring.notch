@@ -66,7 +66,15 @@ final class NotchInbox: ObservableObject {
     private var seenBannerKeys: [String: Date] = [:]
     private var cancellables = Set<AnyCancellable>()
 
+    private var activationWork: DispatchWorkItem?
+
     private init() {
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .compactMap { ($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] bundle in self?.appActivated(bundle) }
+            .store(in: &cancellables)
         Defaults.publisher(.inboxEnabled)
             .sink { [weak self] change in
                 guard let self else { return }
@@ -83,8 +91,20 @@ final class NotchInbox: ObservableObject {
         badges.reduce(0) { sum, b in sum + max(0, b.count - (seenBadgeCounts[b.id] ?? 0)) }
     }
 
-    /// Total shown on the right side of the closed notch.
-    var totalUnread: Int { unreadItems + unseenBadgeCount }
+    /// Total shown on the right side of the closed notch. An app that has both a Dock
+    /// badge and captured banners is counted once (the larger of the two).
+    var totalUnread: Int {
+        var perApp: [String: Int] = [:]
+        var other = 0
+        for item in items where !item.read {
+            if let b = item.bundleID, item.claudeSessionID == nil { perApp[b, default: 0] += 1 } else { other += 1 }
+        }
+        for b in badges {
+            let unseen = max(0, b.count - (seenBadgeCounts[b.id] ?? 0))
+            perApp[b.id] = max(perApp[b.id] ?? 0, unseen)
+        }
+        return other + perApp.values.reduce(0, +)
+    }
 
     /// Small icons for the closed notch (sources with unread things, most recent first).
     var unreadSources: [(bundleID: String?, symbol: String?, tint: Color)] {
@@ -130,6 +150,41 @@ final class NotchInbox: ObservableObject {
         for b in badges { seenBadgeCounts[b.id] = b.count }
     }
 
+    /// Marks everything that came from `bundleID` as read (the user is in that app now,
+    /// or its Dock badge went away).
+    func markRead(bundleID: String) {
+        var changed = false
+        for i in items.indices where !items[i].read && items[i].bundleID == bundleID && items[i].claudeSessionID == nil {
+            items[i].read = true; changed = true
+        }
+        if let b = badges.first(where: { $0.id == bundleID }), (seenBadgeCounts[b.id] ?? 0) != b.count {
+            seenBadgeCounts[b.id] = b.count; changed = true
+        }
+        if changed { NotchBannerCenter.shared.dismissAll(appBundleID: bundleID) }
+    }
+
+    /// The user is working in a Claude session again: its finished / waiting items are handled.
+    func markClaudeSessionHandled(_ sessionID: String) {
+        for i in items.indices where !items[i].read && items[i].claudeSessionID == sessionID {
+            items[i].read = true
+        }
+    }
+
+    /// A Claude host app (terminal, editor, Claude desktop) came to the front.
+    func markClaudeRead(hostBundleID: String) {
+        let claudeApps = Set(AppOpener.claudePersonalApps + AppOpener.claudeWorkApps)
+        let sessions = ClaudeSessionsManager.shared.sessions
+        for i in items.indices where !items[i].read {
+            guard let sid = items[i].claudeSessionID else { continue }
+            // waiting permission requests stay until they are answered
+            if items[i].resolveKey != nil { continue }
+            let host = sessions.first { $0.id == sid }?.hostBundleID ?? items[i].claudeHostBundleID
+            if host == hostBundleID || (host == nil && claudeApps.contains(hostBundleID)) {
+                items[i].read = true
+            }
+        }
+    }
+
     func clear(sourceID: String) {
         items.removeAll { $0.sourceID == sourceID }
     }
@@ -159,6 +214,20 @@ final class NotchInbox: ObservableObject {
     }
 
     // MARK: Polling (Dock badges + Notification Center banners via the XPC helper)
+
+    /// After an app has been in front for a moment, what came from it counts as read.
+    private func appActivated(_ bundleID: String) {
+        activationWork?.cancel()
+        guard Defaults[.inboxMarkReadOnActivate], bundleID != Bundle.main.bundleIdentifier else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self,
+                  NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID else { return }
+            self.markRead(bundleID: bundleID)
+            self.markClaudeRead(hostBundleID: bundleID)
+        }
+        activationWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
 
     func start() {
         guard badgeTimer == nil else { return }
@@ -208,6 +277,17 @@ final class NotchInbox: ObservableObject {
                     appBundleID: b.bundleID, duration: 4, openView: .inbox,
                     action: b.bundleID.map { id in { NotchInbox.openApp(id) } }))
             }
+        }
+        // Badge went down or away: read elsewhere (another device, or inside the app).
+        // Keep at most that many captured banners unread for the app (newest first).
+        for old in badges {
+            let now = newBadges.first { $0.id == old.id }?.count ?? 0
+            guard now < old.count else { continue }
+            var budget = now
+            for i in items.indices where !items[i].read && items[i].bundleID == old.id && items[i].claudeSessionID == nil {
+                if budget > 0 { budget -= 1 } else { items[i].read = true }
+            }
+            if now == 0 { NotchBannerCenter.shared.dismissAll(appBundleID: old.id) }
         }
         // Badges that disappeared were read elsewhere: forget seen counts
         for id in seenBadgeCounts.keys where !newBadges.contains(where: { $0.id == id }) {

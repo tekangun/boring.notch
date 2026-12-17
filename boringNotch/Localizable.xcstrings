@@ -25194,6 +25194,16 @@
           }
         }
       }
+    },
+    "Mark as read when I switch to the app" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamaya geçince okundu say"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

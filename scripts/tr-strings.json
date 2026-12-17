@@ -149,5 +149,6 @@
  "Not chosen": "Seçilmedi",
  "Search for a city": "Şehir ara",
  "Choose a city in Settings": "Ayarlardan şehir seç",
- "Location unavailable. Is Wi-Fi on? You can also choose a city in Settings.": "Konum bulunamadı. Wi-Fi açık mı? Ayarlardan şehri elle de seçebilirsin."
+ "Location unavailable. Is Wi-Fi on? You can also choose a city in Settings.": "Konum bulunamadı. Wi-Fi açık mı? Ayarlardan şehri elle de seçebilirsin.",
+ "Mark as read when I switch to the app": "Uygulamaya geçince okundu say"
 }

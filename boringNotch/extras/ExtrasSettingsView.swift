@@ -168,6 +168,8 @@ struct ExtrasSettings: View {
                 Defaults.Toggle(key: .inboxEnabled) { Text("Collect notifications in the notch") }
                 Defaults.Toggle(key: .appBadgesEnabled) { Text("Show unread counts from the Dock") }
                     .disabled(!inboxEnabled)
+                Defaults.Toggle(key: .inboxMarkReadOnActivate) { Text("Mark as read when I switch to the app") }
+                    .disabled(!inboxEnabled)
                 Defaults.Toggle(key: .systemNotificationCapture) { Text("Capture notification banners (title and text)") }
                     .disabled(!inboxEnabled)
                 Defaults.Toggle(key: .badgeAllApps) { Text("Count every app with a Dock badge") }

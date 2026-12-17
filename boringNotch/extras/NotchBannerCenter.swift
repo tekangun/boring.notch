@@ -57,6 +57,11 @@ final class NotchBannerCenter: ObservableObject {
 
     func dismissCurrent() { next() }
 
+    func dismissAll(appBundleID: String) {
+        queue.removeAll { $0.appBundleID == appBundleID }
+        if current?.appBundleID == appBundleID { next() }
+    }
+
     private func present(_ banner: NotchBanner) {
         hideTask?.cancel()
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { current = banner }

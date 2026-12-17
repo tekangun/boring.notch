@@ -33,6 +33,7 @@ Müzik, hava durumu ve takvim tek satırda. Sütun genişlikleri çentik genişl
 - WhatsApp, Telegram, Mail ve Mesajlar'daki okunmamış sayıları Dock rozetlerinden okunur. İstenirse tüm uygulamalar izlenir.
 - Bildirim Merkezi'ne düşen şeritler de yakalanabilir.
 - Bir satıra tıklayınca ilgili uygulama açılır.
+- Başka yerde okunanlar anlık düşer: Claude oturumuna yazınca, uygulamaya geçince ya da Dock rozeti azalınca (ör. maili telefondan okuyunca) o bildirimler okundu sayılır.
 - Bunlar için Erişilebilirlik izni gerekir; okuma imzasız XPC yardımcısında yapılır.
 
 ### Claude Code

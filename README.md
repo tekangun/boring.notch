@@ -78,7 +78,7 @@ Müzik, hava durumu ve takvim tek satırda. Sütun genişlikleri çentik genişl
      ```
 4. İlk açılışta Konum (hava durumu) ve Erişilebilirlik (uygulama bildirimleri) izinlerini verin. Müzik ve takvim izinleri orijinal uygulamadaki gibi istenir.
 
-Gereksinim: macOS 14 veya üstü, Apple Silicon ya da Intel.
+Gereksinim: macOS 14 veya üstü, Apple Silicon (M1 ve sonrası). Kamera çentikli tüm MacBook'lar Apple Silicon'dır.
 
 ### Claude Code bildirimleri (isteğe bağlı)
 ```sh

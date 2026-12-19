@@ -17,6 +17,7 @@ class CalendarManager: ObservableObject {
 
     @Published var currentWeekStartDate: Date
     @Published var events: [EventModel] = []
+    @Published var eventCountsByDay: [Date: Int] = [:]
     @Published var allCalendars: [CalendarModel] = []
     @Published var eventCalendars: [CalendarModel] = []
     @Published var reminderLists: [CalendarModel] = []
@@ -61,6 +62,7 @@ class CalendarManager: ObservableObject {
         self.reminderLists = all.filter { $0.isReminder }
         self.allCalendars = all // for legacy compatibility, can be removed if not needed
         updateSelectedCalendars()
+        await refreshEventCounts()
     }
 
     func checkCalendarAuthorization() async {
@@ -172,6 +174,7 @@ class CalendarManager: ObservableObject {
         Defaults[.calendarSelectionState] = selectionState
         updateSelectedCalendars()
         await updateEvents()
+        await refreshEventCounts()
     }
 
     static func startOfDay(_ date: Date) -> Date {
@@ -192,7 +195,35 @@ class CalendarManager: ObservableObject {
         )
         self.events = eventsResult
     }
-    
+
+    func refreshEventCounts(past: Int = 7, future: Int = 14) async {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        guard let start = cal.date(byAdding: .day, value: -past, to: today),
+              let endExclusive = cal.date(byAdding: .day, value: future + 1, to: today),
+              let lastDay = cal.date(byAdding: .day, value: future, to: today)
+        else { return }
+        let raw = await calendarService.events(
+            from: start,
+            to: endExclusive,
+            calendars: selectedCalendars.map { $0.id }
+        )
+        let filtered = EventListView.filteredEvents(events: raw)
+        var counts: [Date: Int] = [:]
+        for event in filtered {
+            let evStart = max(start, cal.startOfDay(for: event.start))
+            let effectiveEnd = event.end > event.start ? event.end.addingTimeInterval(-1) : event.start
+            let evEnd = min(lastDay, cal.startOfDay(for: effectiveEnd))
+            var day = evStart
+            while day <= evEnd {
+                counts[day, default: 0] += 1
+                guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
+            }
+        }
+        self.eventCountsByDay = counts
+    }
+
     func setReminderCompleted(reminderID: String, completed: Bool) async {
         await calendarService.setReminderCompleted(reminderID: reminderID, completed: completed)
         // Refresh events after updating
@@ -200,5 +231,6 @@ class CalendarManager: ObservableObject {
             from: currentWeekStartDate,
             to: Calendar.current.date(byAdding: .day, value: 1, to: currentWeekStartDate)!,
             calendars: selectedCalendars.map { $0.id })
+        await refreshEventCounts()
     }
 }

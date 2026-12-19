@@ -38,6 +38,7 @@ struct ExtrasSettings: View {
     @Default(.timerEnabled) var timerEnabled
 
     @Default(.inboxEnabled) var inboxEnabled
+    @Default(.inboxExpiryMinutes) var inboxExpiryMinutes
     @Default(.appBadgesEnabled) var appBadgesEnabled
     @Default(.systemNotificationCapture) var systemNotificationCapture
     @Default(.badgeApps) var badgeApps
@@ -119,7 +120,7 @@ struct ExtrasSettings: View {
             } header: {
                 Text("Auto-hide")
             } footer: {
-                Text("When nothing is active (music, timer, notifications, volume/brightness HUD) the notch fades or disappears. Move the pointer to the top center of the screen to bring it back.")
+                Text("When music, timer, or banners are not active the notch fades or disappears, even if unread notifications remain (it wakes briefly when new ones arrive). Move the pointer to the top center of the screen to bring it back.")
             }
 
             // Open notch size
@@ -170,6 +171,14 @@ struct ExtrasSettings: View {
                     .disabled(!inboxEnabled)
                 Defaults.Toggle(key: .inboxMarkReadOnActivate) { Text("Mark as read when I switch to the app") }
                     .disabled(!inboxEnabled)
+                Picker("Auto-clear after", selection: $inboxExpiryMinutes) {
+                    Text("15 min").tag(15)
+                    Text("30 min").tag(30)
+                    Text("1 hour").tag(60)
+                    Text("2 hours").tag(120)
+                    Text("6 hours").tag(360)
+                }
+                .disabled(!inboxEnabled)
                 Defaults.Toggle(key: .systemNotificationCapture) { Text("Capture notification banners (title and text)") }
                     .disabled(!inboxEnabled)
                 Defaults.Toggle(key: .badgeAllApps) { Text("Count every app with a Dock badge") }
@@ -289,9 +298,9 @@ struct ExtrasSettings: View {
                 Text("Clipboard history is kept in memory only, never written to disk. Copies marked concealed by password managers are skipped.")
             }
 
-            // Claude
+            // Claude & Antigravity
             Section {
-                Defaults.Toggle(key: .claudeEnabled) { Text("Claude Code notifications") }
+                Defaults.Toggle(key: .claudeEnabled) { Text("Claude Code & Antigravity notifications") }
                 Defaults.Toggle(key: .claudeNotifyPermission) { Text("Notify on permission requests") }
                     .disabled(!claudeEnabled)
                 Defaults.Toggle(key: .claudeNotifyDone) { Text("Notify when tasks finish") }
@@ -324,9 +333,9 @@ struct ExtrasSettings: View {
                     }
                 }
             } header: {
-                Text("Claude")
+                Text("Claude & Antigravity")
             } footer: {
-                Text("The notch-claude-hook hook is added to every Claude Code configuration (~/.claude, ~/.claude-is); each session is tracked separately by its session_id. Permission requests stay visible longer until they are resolved. If you change the port, also change BORING_NOTCH_PORT for the hook.")
+                Text("Uses notch-claude-hook for Claude Code (~/.claude, ~/.claude-is) and notch-antigravity-hook for Gemini Antigravity (~/.gemini/config/hooks.json). Each session is tracked separately. Permission and question prompts stay visible longer until resolved. If you change the port, also change BORING_NOTCH_PORT for the hooks.")
             }
         }
         .navigationTitle("Extras")

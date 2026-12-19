@@ -22,7 +22,7 @@ let tabs = [
     TabModel(label: "Clipboard", icon: "list.clipboard.fill", view: .clipboard),
     TabModel(label: "Timer", icon: "timer", view: .timer),
     TabModel(label: "Note", icon: "note.text", view: .notes),
-    TabModel(label: "Claude", icon: "sparkle", view: .claude),
+    TabModel(label: "Agents", icon: "sparkle", view: .claude),
 ]
 
 /// Ayarlarda açık olan sekmeler.

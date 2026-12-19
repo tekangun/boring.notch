@@ -27,6 +27,7 @@ struct InboxItem: Identifiable, Equatable {
     var claudeSessionID: String? = nil
     var claudeHostBundleID: String? = nil
     var claudeIsWork = false
+    var agent: ClaudeSession.Agent = .claude
 
     static func == (l: InboxItem, r: InboxItem) -> Bool { l.id == r.id && l.read == r.read }
 }
@@ -63,6 +64,8 @@ final class NotchInbox: ObservableObject {
 
     private var badgeTimer: Timer?
     private var bannerTimer: Timer?
+    private var pruneTimer: Timer?
+    private var isViewingInbox = false
     private var seenBannerKeys: [String: Date] = [:]
     private var cancellables = Set<AnyCancellable>()
 
@@ -135,10 +138,31 @@ final class NotchInbox: ObservableObject {
     // MARK: Items
 
     func add(_ item: InboxItem) {
+        pruneExpired()
         if let key = item.resolveKey { items.removeAll { $0.resolveKey == key } }
         items.insert(item, at: 0)
         let limit = 150
         if items.count > limit { items.removeLast(items.count - limit) }
+    }
+
+    func setViewing(_ viewing: Bool) {
+        isViewingInbox = viewing
+    }
+
+    func purgeRead() {
+        guard !demoMode else { return }
+        items.removeAll { $0.read && $0.resolveKey == nil }
+    }
+
+    func pruneExpired() {
+        guard !demoMode else { return }
+        let ttl = TimeInterval(max(1, Defaults[.inboxExpiryMinutes]) * 60)
+        let now = Date()
+        items.removeAll { item in
+            if now.timeIntervalSince(item.date) > ttl { return true }
+            if !isViewingInbox && item.read && item.resolveKey == nil { return true }
+            return false
+        }
     }
 
     func resolve(key: String) {
@@ -150,38 +174,40 @@ final class NotchInbox: ObservableObject {
         for b in badges { seenBadgeCounts[b.id] = b.count }
     }
 
-    /// Marks everything that came from `bundleID` as read (the user is in that app now,
+    /// Removes everything that came from `bundleID` (the user is in that app now,
     /// or its Dock badge went away).
     func markRead(bundleID: String) {
-        var changed = false
-        for i in items.indices where !items[i].read && items[i].bundleID == bundleID && items[i].claudeSessionID == nil {
-            items[i].read = true; changed = true
-        }
+        let before = items.count
+        items.removeAll { $0.bundleID == bundleID && $0.claudeSessionID == nil }
+        var changed = items.count != before
         if let b = badges.first(where: { $0.id == bundleID }), (seenBadgeCounts[b.id] ?? 0) != b.count {
             seenBadgeCounts[b.id] = b.count; changed = true
         }
         if changed { NotchBannerCenter.shared.dismissAll(appBundleID: bundleID) }
     }
 
-    /// The user is working in a Claude session again: its finished / waiting items are handled.
+    /// The user is working in a Claude / Antigravity session again: its finished / waiting items are handled.
     func markClaudeSessionHandled(_ sessionID: String) {
-        for i in items.indices where !items[i].read && items[i].claudeSessionID == sessionID {
-            items[i].read = true
-        }
+        items.removeAll { $0.claudeSessionID == sessionID }
     }
 
-    /// A Claude host app (terminal, editor, Claude desktop) came to the front.
+    /// A Claude or Antigravity host app (terminal, editor, desktop app) came to the front.
     func markClaudeRead(hostBundleID: String) {
         let claudeApps = Set(AppOpener.claudePersonalApps + AppOpener.claudeWorkApps)
+        let antigravityApps = Set(AppOpener.antigravityApps)
         let sessions = ClaudeSessionsManager.shared.sessions
-        for i in items.indices where !items[i].read {
-            guard let sid = items[i].claudeSessionID else { continue }
-            // waiting permission requests stay until they are answered
-            if items[i].resolveKey != nil { continue }
-            let host = sessions.first { $0.id == sid }?.hostBundleID ?? items[i].claudeHostBundleID
-            if host == hostBundleID || (host == nil && claudeApps.contains(hostBundleID)) {
-                items[i].read = true
+        items.removeAll { item in
+            guard let sid = item.claudeSessionID else { return false }
+            // waiting permission / question requests stay until they are answered
+            if item.resolveKey != nil { return false }
+            let session = sessions.first { $0.id == sid }
+            let agent = session?.agent ?? item.agent
+            let host = session?.hostBundleID ?? item.claudeHostBundleID
+            if host == hostBundleID { return true }
+            if host == nil {
+                return agent == .antigravity ? antigravityApps.contains(hostBundleID) : claudeApps.contains(hostBundleID)
             }
+            return false
         }
     }
 
@@ -201,12 +227,17 @@ final class NotchInbox: ObservableObject {
     func open(_ item: InboxItem) {
         if let sid = item.claudeSessionID {
             let s = ClaudeSessionsManager.shared.sessions.first { $0.id == sid }
-            ClaudeSessionsManager.openClaude(hostBundleID: s?.hostBundleID ?? item.claudeHostBundleID,
-                                             isWork: s?.isWork ?? item.claudeIsWork)
+            ClaudeSessionsManager.openSession(agent: s?.agent ?? item.agent,
+                                              hostBundleID: s?.hostBundleID ?? item.claudeHostBundleID,
+                                              isWork: s?.isWork ?? item.claudeIsWork)
         } else if let bundle = item.bundleID {
             Self.openApp(bundle)
         }
-        if let idx = items.firstIndex(where: { $0.id == item.id }) { items[idx].read = true }
+        if item.resolveKey == nil {
+            items.removeAll { $0.id == item.id }
+        } else if let idx = items.firstIndex(where: { $0.id == item.id }) {
+            items[idx].read = true
+        }
     }
 
     static func openApp(_ bundleID: String) {
@@ -237,12 +268,16 @@ final class NotchInbox: ObservableObject {
         bannerTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.pollBanners() }
         }
+        pruneTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.pruneExpired() }
+        }
         Task { await pollBadges() }
     }
 
     func stop() {
         badgeTimer?.invalidate(); badgeTimer = nil
         bannerTimer?.invalidate(); bannerTimer = nil
+        pruneTimer?.invalidate(); pruneTimer = nil
         badges = []
     }
 
@@ -284,9 +319,11 @@ final class NotchInbox: ObservableObject {
             let now = newBadges.first { $0.id == old.id }?.count ?? 0
             guard now < old.count else { continue }
             var budget = now
-            for i in items.indices where !items[i].read && items[i].bundleID == old.id && items[i].claudeSessionID == nil {
-                if budget > 0 { budget -= 1 } else { items[i].read = true }
+            var toRemove = Set<UUID>()
+            for item in items where !item.read && item.bundleID == old.id && item.claudeSessionID == nil {
+                if budget > 0 { budget -= 1 } else { toRemove.insert(item.id) }
             }
+            if !toRemove.isEmpty { items.removeAll { toRemove.contains($0.id) } }
             if now == 0 { NotchBannerCenter.shared.dismissAll(appBundleID: old.id) }
         }
         // Badges that disappeared were read elsewhere: forget seen counts

@@ -14,6 +14,7 @@ enum AppOpener {
     /// Claude desktop apps, per Claude configuration.
     static let claudePersonalApps = ["com.tekangun.claude-kisisel", "com.anthropic.claudefordesktop"]
     static let claudeWorkApps = ["com.tekangun.claude-is"]
+    static let antigravityApps = ["com.google.antigravity"]
 
     @discardableResult
     static func open(bundleID: String) -> Bool {

@@ -123,7 +123,6 @@ struct ContentView: View {
         if coordinator.musicLiveActivityEnabled && (musicManager.isPlaying || !musicManager.isPlayerIdle) { return true }
         if showsClosedTimer { return true }
         if vm.dragDetectorTargeting || vm.generalDropTargeting { return true }
-        if showsInboxCount { return true }
         return false
     }
 
@@ -204,6 +203,14 @@ struct ContentView: View {
         }
     }
 
+    private func wakeForNotification() {
+        guard autoHideApplies else { return }
+        if idleHidden {
+            withAnimation(.easeOut(duration: 0.25)) { idleHidden = false }
+        }
+        updateIdleHidden()
+    }
+
     /// Ekranda fiziksel çentik (kamera) var mı?
     private var screenHasPhysicalNotch: Bool {
         let screen = vm.screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
@@ -269,6 +276,7 @@ struct ContentView: View {
                     )
                 
                 mainLayout
+                    .compositingGroup()
                     .offset(x: inboxShift)
                     .animation(.smooth, value: inboxShift)
                     .opacity(idleHidden ? (autoHideStyle == .hide ? 0.001 : autoHideFadeOpacity) : 1)
@@ -276,6 +284,10 @@ struct ContentView: View {
                     .onChange(of: hasActiveContent, initial: true) { _, _ in updateIdleHidden() }
                     .onChange(of: autoHideWhenIdle) { _, _ in updateIdleHidden() }
                     .onChange(of: autoHideOnlyWithoutCamera) { _, _ in updateIdleHidden() }
+                    .onChange(of: autoHideDelay) { _, _ in updateIdleHidden() }
+                    .onChange(of: inbox.totalUnread) { old, new in
+                        if new > old { wakeForNotification() }
+                    }
                     .frame(height: vm.notchState == .open ? vm.notchSize.height : nil)
                     .conditionalModifier(true) { view in
                         let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
@@ -514,7 +526,7 @@ struct ContentView: View {
                           }
                           // Old sneak peek music
                           else if coordinator.sneakPeek.type == .music {
-                              if vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard {
+                              if vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard && !showSongTitleInClosedNotch {
                                   HStack(alignment: .center) {
                                       Image(systemName: "music.note")
                                       GeometryReader { geo in
@@ -528,7 +540,7 @@ struct ContentView: View {
                       }
                   }
               }
-              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard && !showSongTitleInClosedNotch) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
                       .fixedSize()
               }

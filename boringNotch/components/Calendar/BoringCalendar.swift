@@ -5,6 +5,7 @@
 //  Created by Harsh Vardhan  Goswami  on 08/09/24.
 //
 
+import AppKit
 import Defaults
 import SwiftUI
 
@@ -20,10 +21,10 @@ struct Config: Equatable {
 
 struct WheelPicker: View {
     @EnvironmentObject var vm: BoringViewModel
+    @ObservedObject private var calendarManager = CalendarManager.shared
     @Binding var selectedDate: Date
     @State private var scrollPosition: Int?
     @State private var haptics: Bool = false
-    @State private var byClick: Bool = false
     let config: Config
 
     var body: some View {
@@ -43,7 +44,6 @@ struct WheelPicker: View {
                         let isSelected = Calendar.current.isDate(date, inSameDayAs: selectedDate)
                         dateButton(date: date, isSelected: isSelected, id: index) {
                             selectedDate = date
-                            byClick = true
                             withAnimation {
                                 scrollPosition = index
                             }
@@ -61,13 +61,12 @@ struct WheelPicker: View {
         .scrollPosition(id: $scrollPosition, anchor: .center)
         .scrollTargetBehavior(.viewAligned)  // Ensures scroll view snaps the centered view
         .safeAreaPadding(.horizontal)
+        .background(CalendarWheelScrollCatcher { delta in
+            stepDate(by: delta)
+        })
         .sensoryFeedback(.alignment, trigger: haptics)
-        .onChange(of: scrollPosition) { oldValue, newValue in
-            if !byClick {
-                handleScrollChange(newValue: newValue, config: config)
-            } else {
-                byClick = false
-            }
+        .onChange(of: scrollPosition) { _, newValue in
+            handleScrollChange(newValue: newValue, config: config)
         }
         .onAppear {
             scrollToToday(config: config)
@@ -76,7 +75,6 @@ struct WheelPicker: View {
         .onChange(of: selectedDate) { _, newValue in
             let targetIndex = indexForDate(newValue)
             if scrollPosition != targetIndex {
-                byClick = true
                 withAnimation {
                     scrollPosition = targetIndex
                 }
@@ -84,22 +82,71 @@ struct WheelPicker: View {
         }
     }
 
+    private func stepDate(by days: Int) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let minDate = cal.date(byAdding: .day, value: -config.past, to: today) ?? today
+        let maxDate = cal.date(byAdding: .day, value: config.future, to: today) ?? today
+        let current = cal.startOfDay(for: selectedDate)
+        guard let candidate = cal.date(byAdding: .day, value: days * max(config.steps, 1), to: current) else { return }
+        let clamped = min(max(candidate, minDate), maxDate)
+        guard !cal.isDate(clamped, inSameDayAs: current) else { return }
+        selectedDate = clamped
+        withAnimation(.easeOut(duration: 0.18)) {
+            scrollPosition = indexForDate(clamped)
+        }
+        if Defaults[.enableHaptics] {
+            haptics.toggle()
+        }
+    }
+
     private func dateButton(
         date: Date, isSelected: Bool, id: Int, onClick: @escaping () -> Void
     ) -> some View {
         let isToday = Calendar.current.isDateInToday(date)
+        let eventCount = calendarManager.eventCountsByDay[Calendar.current.startOfDay(for: date)] ?? 0
         return Button(action: onClick) {
-            VStack(spacing: 8) {
+            VStack(spacing: 3) {
                 dayText(date: dateToString(for: date), isToday: isToday, isSelected: isSelected)
                 dateCircle(date: date, isToday: isToday, isSelected: isSelected)
+                eventDots(count: eventCount, isSelected: isSelected)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 3)
             .padding(.horizontal, 4)
             .background(isSelected ? Color.effectiveAccentBackground : Color.clear)
             .cornerRadius(8)
         }
         .buttonStyle(PlainButtonStyle())
         .id(id)
+    }
+
+    @ViewBuilder
+    private func eventDots(count: Int, isSelected: Bool) -> some View {
+        if count > 0 {
+            let shown = min(count, 4)
+            let size: CGFloat = switch shown {
+            case 1: 3.5
+            case 2: 3.0
+            case 3: 2.5
+            default: 2.0
+            }
+            let spacing: CGFloat = switch shown {
+            case 1: 0
+            case 2: 2.0
+            case 3: 1.5
+            default: 1.2
+            }
+            HStack(spacing: spacing) {
+                ForEach(0..<shown, id: \.self) { _ in
+                    Circle()
+                        .fill(Color.red.opacity(isSelected ? 0.95 : 0.78))
+                        .frame(width: size, height: size)
+                }
+            }
+            .frame(height: 4.5)
+        } else {
+            Color.clear.frame(height: 4.5)
+        }
     }
 
     private func dayText(date: String, isToday: Bool, isSelected: Bool) -> some View {
@@ -140,7 +187,6 @@ struct WheelPicker: View {
 
     private func scrollToToday(config: Config) {
         let today = Date()
-        byClick = true
         scrollPosition = indexForDate(today)
         selectedDate = today
     }
@@ -210,6 +256,7 @@ struct CalendarView: View {
                         )
                         .frame(width: 20)
                     }
+                    .allowsHitTesting(false)
                 }
             }
 
@@ -239,8 +286,12 @@ struct CalendarView: View {
         .onAppear {
             Task {
                 await calendarManager.updateCurrentDate(Date.now)
+                await calendarManager.refreshEventCounts()
                 selectedDate = Date.now
             }
+        }
+        .onDisappear {
+            vm.isHoveringCalendar = false
         }
     }
 }
@@ -310,27 +361,26 @@ struct EventListView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            List {
-                ForEach(filteredEvents) { event in
-                    Button(action: {
-                        if let url = event.calendarAppURL() {
-                            openURL(url)
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(filteredEvents) { event in
+                        Button(action: {
+                            if let url = event.calendarAppURL() {
+                                openURL(url)
+                            }
+                        }) {
+                            eventRow(event)
+                                .contentShape(Rectangle())
                         }
-                    }) {
-                        eventRow(event)
+                        .id(event.id)
+                        .buttonStyle(PlainButtonStyle())
+                        if event.id != filteredEvents.last?.id {
+                            Divider().overlay(Color.gray.opacity(0.2))
+                        }
                     }
-                    .id(event.id)
-                    .padding(.leading, -5)
-                    .buttonStyle(PlainButtonStyle())
-                    .listRowSeparator(.automatic)
-                    .listRowSeparatorTint(.gray.opacity(0.2))
-                    .listRowBackground(Color.clear)
                 }
+                .padding(.vertical, 2)
             }
-            .listStyle(.plain)
-            .scrollIndicators(.never)
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
             .onAppear {
                 scrollToRelevantEvent(proxy: proxy)
             }
@@ -469,6 +519,76 @@ struct ReminderToggle: View {
         .buttonStyle(PlainButtonStyle())
         .padding(0)
         .accessibilityLabel(isOn ? "Mark as incomplete" : "Mark as complete")
+    }
+}
+
+private struct CalendarWheelScrollCatcher: NSViewRepresentable {
+    let onStep: (Int) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.install(on: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onStep = onStep
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.remove()
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onStep: onStep)
+    }
+
+    @MainActor final class Coordinator {
+        var onStep: (Int) -> Void
+        private var monitor: Any?
+        private var accumulated: CGFloat = 0
+
+        init(onStep: @escaping (Int) -> Void) {
+            self.onStep = onStep
+        }
+
+        func install(on view: NSView) {
+            remove()
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel]) { [weak self, weak view] event in
+                guard let self, let view, event.window === view.window else { return event }
+                let localPoint = view.convert(event.locationInWindow, from: nil)
+                guard view.bounds.contains(localPoint) else { return event }
+                guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) else { return event }
+
+                if !event.hasPreciseScrollingDeltas {
+                    if event.scrollingDeltaY != 0 {
+                        self.onStep(event.scrollingDeltaY > 0 ? -1 : 1)
+                        return nil
+                    }
+                    return event
+                }
+
+                if event.phase == .ended || event.momentumPhase == .ended {
+                    self.accumulated = 0
+                    return event
+                }
+
+                self.accumulated += event.scrollingDeltaY
+                if abs(self.accumulated) >= 24 {
+                    self.onStep(self.accumulated > 0 ? -1 : 1)
+                    self.accumulated = 0
+                }
+                return nil
+            }
+        }
+
+        func remove() {
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+            accumulated = 0
+        }
     }
 }
 

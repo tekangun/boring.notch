@@ -515,6 +515,7 @@ struct NotchHomeView: View {
                 CalendarView()
                     .frame(width: layout.calendar)
                     .clipped()
+                    .contentShape(Rectangle())
                     .onHover { isHovering in
                         vm.isHoveringCalendar = isHovering
                     }

@@ -229,8 +229,8 @@ class MusicManager: ObservableObject {
                 self.lastArtworkBundleIdentifier = state.bundleIdentifier
             }
 
-            // Only update sneak peek if there's actual content and something changed
-            if !state.title.isEmpty && !state.artist.isEmpty && state.isPlaying {
+            // Only update sneak peek if there's actual content and the track changed
+            if (titleChanged || artistChanged || bundleChanged) && !state.title.isEmpty && !state.artist.isEmpty && state.isPlaying {
                 self.updateSneakPeek()
             }
 
@@ -585,7 +585,7 @@ class MusicManager: ObservableObject {
     }
 
     private func updateSneakPeek() {
-        if isPlaying && Defaults[.enableSneakPeek] {
+        if isPlaying && Defaults[.enableSneakPeek] && !Defaults[.showSongTitleInClosedNotch] {
             if Defaults[.sneakPeekStyles] == .standard {
                 coordinator.toggleSneakPeek(status: true, type: .music)
             } else {

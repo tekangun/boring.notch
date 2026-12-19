@@ -16,6 +16,11 @@ import Network
 import SwiftUI
 
 struct ClaudeSession: Identifiable, Equatable {
+    enum Agent: String, Equatable {
+        case claude
+        case antigravity
+    }
+
     enum State: Equatable {
         case working
         case waitingPermission(tool: String, detail: String)
@@ -23,9 +28,10 @@ struct ClaudeSession: Identifiable, Equatable {
         case done(summary: String)
     }
 
-    let id: String            // session_id
+    let id: String            // session_id / conversationId
+    var agent: Agent = .claude
     var cwd: String
-    var isWork: Bool          // ~/.claude-is configuration
+    var isWork: Bool          // ~/.claude-is configuration or /Volumes/Work
     var hostBundleID: String?
     var state: State
     var updated: Date
@@ -33,7 +39,7 @@ struct ClaudeSession: Identifiable, Equatable {
 
     var project: String {
         let name = (cwd as NSString).lastPathComponent
-        return name.isEmpty ? "Claude" : name
+        return name.isEmpty ? (agent == .antigravity ? "Antigravity" : "Claude") : name
     }
 
     var needsAttention: Bool {
@@ -120,7 +126,7 @@ final class ClaudeSessionsManager: ObservableObject {
         }
 
         pruneTimer?.invalidate()
-        pruneTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+        pruneTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.prune() }
         }
     }
@@ -192,7 +198,7 @@ final class ClaudeSessionsManager: ObservableObject {
             case .waitingInput: state = "input"
             case .done: state = "done"
             }
-            return ["project": s.project, "profile": s.isWork ? "work" : "personal", "state": state,
+            return ["agent": s.agent.rawValue, "project": s.project, "profile": s.isWork ? "work" : "personal", "state": state,
                     "host": s.hostBundleID ?? ""]
         }
         var obj: [String: Any] = ["sessions": list]
@@ -213,8 +219,15 @@ final class ClaudeSessionsManager: ObservableObject {
     // MARK: Olay işleme
 
     private func ingest(_ req: HTTPRequest) {
-        guard req.path.hasPrefix("/claude"),
-              let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
+        if req.path.hasPrefix("/claude") {
+            ingestClaude(req)
+        } else if req.path.hasPrefix("/antigravity") {
+            ingestAntigravity(req)
+        }
+    }
+
+    private func ingestClaude(_ req: HTTPRequest) {
+        guard let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
               let sessionID = obj["session_id"] as? String,
               let event = obj["hook_event_name"] as? String
         else { return }
@@ -311,9 +324,108 @@ final class ClaudeSessionsManager: ObservableObject {
         }
     }
 
+    private func ingestAntigravity(_ req: HTTPRequest) {
+        guard let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
+              let conversationID = obj["conversationId"] as? String,
+              let event = obj["hookEventName"] as? String
+        else { return }
+
+        var cwd = obj["cwd"] as? String ?? ""
+        if cwd.isEmpty {
+            cwd = (obj["workspacePaths"] as? [String])?.first ?? ""
+        }
+        let isWork = cwd.hasPrefix("/Volumes/Work")
+        let host = req.headers["x-host-bundle"].flatMap { $0.isEmpty ? nil : $0 } ?? "com.google.antigravity"
+
+        var session = sessions.first { $0.id == conversationID }
+            ?? ClaudeSession(id: conversationID, agent: .antigravity, cwd: cwd, isWork: isWork,
+                             hostBundleID: host, state: .working, updated: Date(), started: Date())
+        if !cwd.isEmpty { session.cwd = cwd }
+        session.agent = .antigravity
+        session.hostBundleID = host
+        session.isWork = isWork
+        session.updated = Date()
+
+        let key = "antigravity-\(conversationID)"
+        let previous = session.state
+
+        switch event {
+        case "SessionStart", "PreInvocation":
+            session.state = .working
+            if previous != .working {
+                NotchBannerCenter.shared.dismiss(key: key)
+                NotchInbox.shared.resolve(key: key)
+                NotchInbox.shared.markClaudeSessionHandled(conversationID)
+            } else if event == "PreInvocation" && (obj["invocationNum"] as? Int ?? 0) == 0 {
+                NotchInbox.shared.markClaudeSessionHandled(conversationID)
+            }
+
+        case "PreToolUse":
+            let toolCall = obj["toolCall"] as? [String: Any]
+            let toolName = toolCall?["name"] as? String ?? ""
+            guard toolName == "ask_question" else { break }
+            let args = toolCall?["args"] as? [String: Any]
+            let firstQuestion = (args?["questions"] as? [[String: Any]])?.first?["question"] as? String ?? ""
+            let question = Self.clean(firstQuestion)
+            session.state = .waitingInput(message: question)
+            if Defaults[.claudeNotifyPermission] {
+                announce(session, key: key, icon: "questionmark.bubble.fill", tint: .blue,
+                         status: String(localized: "Waiting for input"),
+                         detail: question.isEmpty ? nil : question, sticky: true, resolvable: true)
+            }
+
+        case "PostToolUse":
+            if previous != .working {
+                session.state = .working
+                NotchBannerCenter.shared.dismiss(key: key)
+                NotchInbox.shared.resolve(key: key)
+                NotchInbox.shared.markClaudeSessionHandled(conversationID)
+            }
+
+        case "Stop":
+            let reason = obj["terminationReason"] as? String ?? "NO_TOOL_CALL"
+            let err = Self.clean(obj["error"] as? String ?? "")
+            let summary = Self.clean(
+                (obj["lastAssistantMessage"] as? String)
+                    ?? (obj["last_assistant_message"] as? String)
+                    ?? (obj["lastUserInput"] as? String)
+                    ?? ""
+            )
+            if reason == "USER_CANCELED" {
+                session.state = .done(summary: "")
+                NotchBannerCenter.shared.dismiss(key: key)
+                NotchInbox.shared.resolve(key: key)
+            } else if reason == "ERROR" || !err.isEmpty {
+                session.state = .done(summary: err.isEmpty ? reason : err)
+                if Defaults[.claudeNotifyDone] {
+                    announce(session, key: key, icon: "exclamationmark.triangle.fill", tint: .red,
+                             status: String(localized: "Error"), detail: err.isEmpty ? nil : err, sticky: false)
+                }
+            } else {
+                session.state = .done(summary: summary)
+                if Defaults[.claudeNotifyDone] {
+                    announce(session, key: key, icon: "checkmark.circle.fill", tint: .green,
+                             status: String(localized: "Done"), detail: summary.isEmpty ? nil : summary, sticky: false)
+                } else {
+                    NotchBannerCenter.shared.dismiss(key: key)
+                }
+            }
+
+        default:
+            break
+        }
+
+        if let idx = sessions.firstIndex(where: { $0.id == conversationID }) {
+            sessions[idx] = session
+        } else {
+            sessions.append(session)
+        }
+    }
+
     private func announce(_ s: ClaudeSession, key: String, icon: String, tint: Color,
                           status: String, detail: String?, sticky: Bool, resolvable: Bool = false) {
         let base = Defaults[.claudeBannerSeconds]
+        let isAntigravity = s.agent == .antigravity
         NotchBannerCenter.shared.show(
             NotchBanner(
                 key: key,
@@ -323,21 +435,38 @@ final class ClaudeSessionsManager: ObservableObject {
                 subtitle: status,
                 detail: detail,
                 badge: s.isWork ? String(localized: "Work") : nil,
+                appBundleID: isAntigravity ? "com.google.antigravity" : nil,
                 duration: sticky ? max(base * 3, 20) : base,
                 openView: .claude,
-                action: { [host = s.hostBundleID, work = s.isWork] in
-                    ClaudeSessionsManager.openClaude(hostBundleID: host, isWork: work)
+                action: { [agent = s.agent, host = s.hostBundleID, work = s.isWork, sid = s.id, resolvable] in
+                    ClaudeSessionsManager.openSession(agent: agent, hostBundleID: host, isWork: work)
+                    if !resolvable {
+                        NotchInbox.shared.markClaudeSessionHandled(sid)
+                    }
                 }
             )
         )
         if Defaults[.inboxEnabled] {
-            NotchInbox.shared.add(InboxItem(
-                sourceID: s.isWork ? "claude.work" : "claude.personal",
-                sourceName: s.isWork ? String(localized: "Claude (Work)") : String(localized: "Claude"),
-                symbol: "sparkle", tint: .orange,
-                title: "\(s.project) · \(status)", body: detail ?? "",
-                resolveKey: resolvable ? key : nil, claudeSessionID: s.id,
-                claudeHostBundleID: s.hostBundleID, claudeIsWork: s.isWork))
+            if isAntigravity {
+                NotchInbox.shared.add(InboxItem(
+                    sourceID: s.isWork ? "antigravity.work" : "antigravity.personal",
+                    sourceName: s.isWork ? String(localized: "Antigravity (Work)") : "Antigravity",
+                    bundleID: "com.google.antigravity",
+                    symbol: "sparkles", tint: .blue,
+                    title: "\(s.project) · \(status)", body: detail ?? "",
+                    resolveKey: resolvable ? key : nil, claudeSessionID: s.id,
+                    claudeHostBundleID: s.hostBundleID, claudeIsWork: s.isWork,
+                    agent: .antigravity))
+            } else {
+                NotchInbox.shared.add(InboxItem(
+                    sourceID: s.isWork ? "claude.work" : "claude.personal",
+                    sourceName: s.isWork ? String(localized: "Claude (Work)") : String(localized: "Claude"),
+                    symbol: "sparkle", tint: .orange,
+                    title: "\(s.project) · \(status)", body: detail ?? "",
+                    resolveKey: resolvable ? key : nil, claudeSessionID: s.id,
+                    claudeHostBundleID: s.hostBundleID, claudeIsWork: s.isWork,
+                    agent: .claude))
+            }
         }
         if Defaults[.claudeSound] {
             NSSound(named: sticky ? "Funk" : "Glass")?.play()
@@ -350,25 +479,40 @@ final class ClaudeSessionsManager: ObservableObject {
 
     func remove(_ s: ClaudeSession) {
         sessions.removeAll { $0.id == s.id }
-        NotchBannerCenter.shared.dismiss(key: "claude-\(s.id)")
+        NotchBannerCenter.shared.dismiss(key: "\(s.agent.rawValue)-\(s.id)")
     }
 
-    /// Oturumun çalıştığı uygulamayı (Terminal, iTerm, VS Code...) öne getirir.
+    /// Oturumun çalıştığı uygulamayı (Terminal, iTerm, VS Code, Antigravity...) öne getirir.
     func focus(_ s: ClaudeSession) {
-        Self.openClaude(hostBundleID: s.hostBundleID, isWork: s.isWork)
+        Self.openSession(agent: s.agent, hostBundleID: s.hostBundleID, isWork: s.isWork)
+    }
+
+    /// Opens the session's host app if known, otherwise the agent's default app.
+    static func openSession(agent: ClaudeSession.Agent, hostBundleID: String?, isWork: Bool) {
+        if let host = hostBundleID, AppOpener.open(bundleID: host) { return }
+        if agent == .antigravity {
+            AppOpener.openFirst(AppOpener.antigravityApps)
+        } else {
+            AppOpener.openFirst(isWork ? AppOpener.claudeWorkApps : AppOpener.claudePersonalApps)
+        }
     }
 
     /// The session's terminal/editor if known, otherwise the Claude app for
     /// that configuration (sessions started from the phone or the desktop app
     /// have no terminal).
     static func openClaude(hostBundleID: String?, isWork: Bool) {
-        if let host = hostBundleID, AppOpener.open(bundleID: host) { return }
-        AppOpener.openFirst(isWork ? AppOpener.claudeWorkApps : AppOpener.claudePersonalApps)
+        openSession(agent: .claude, hostBundleID: hostBundleID, isWork: isWork)
     }
 
     private func prune() {
-        let cutoff = Date().addingTimeInterval(-12 * 3600)
-        sessions.removeAll { $0.updated < cutoff }
+        let now = Date()
+        let doneCutoff = now.addingTimeInterval(-TimeInterval(max(Defaults[.inboxExpiryMinutes], 60) * 60))
+        let anyCutoff = now.addingTimeInterval(-12 * 3600)
+        sessions.removeAll { s in
+            if s.updated < anyCutoff { return true }
+            if case .done = s.state, s.updated < doneCutoff { return true }
+            return false
+        }
     }
 
     // MARK: Yardımcılar

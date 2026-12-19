@@ -150,5 +150,20 @@
  "Search for a city": "Şehir ara",
  "Choose a city in Settings": "Ayarlardan şehir seç",
  "Location unavailable. Is Wi-Fi on? You can also choose a city in Settings.": "Konum bulunamadı. Wi-Fi açık mı? Ayarlardan şehri elle de seçebilirsin.",
- "Mark as read when I switch to the app": "Uygulamaya geçince okundu say"
+ "Mark as read when I switch to the app": "Uygulamaya geçince okundu say",
+ "Antigravity (Work)": "Antigravity (İş)",
+ "Error": "Hata",
+ "Agents": "Ajanlar",
+ "Claude & Antigravity": "Claude & Antigravity",
+ "Claude Code & Antigravity notifications": "Claude Code ve Antigravity bildirimleri",
+ "Claude Code and Gemini Antigravity sessions will appear here.\nPermission requests and finished tasks are shown instantly.": "Claude Code ve Gemini Antigravity oturumları burada görünecek.\nİzin/soru istekleri ve biten işler anında bildirilir.",
+ "AI notifications are off": "AI bildirimleri kapalı",
+ "Uses notch-claude-hook for Claude Code (~/.claude, ~/.claude-is) and notch-antigravity-hook for Gemini Antigravity (~/.gemini/config/hooks.json). Each session is tracked separately. Permission and question prompts stay visible longer until resolved. If you change the port, also change BORING_NOTCH_PORT for the hooks.": "Claude Code için notch-claude-hook (~/.claude, ~/.claude-is) ve Gemini Antigravity için notch-antigravity-hook (~/.gemini/config/hooks.json) kullanılır. Her oturum ayrı izlenir. İzin ve soru istekleri çözülene kadar daha uzun görünür. Portu değiştirirsen hook'lardaki BORING_NOTCH_PORT'u da değiştir.",
+ "When music, timer, or banners are not active the notch fades or disappears, even if unread notifications remain (it wakes briefly when new ones arrive). Move the pointer to the top center of the screen to bring it back.": "Müzik, zamanlayıcı ya da anlık şerit etkin değilken okunmamış bildirim olsa bile çentik soluklaşır ya da kaybolur (yeni bildirim gelince kısa süre görünür). Fareyi ekranın üst ortasına getirince geri gelir.",
+ "Auto-clear after": "Otomatik temizleme",
+ "15 min": "15 dk",
+ "30 min": "30 dk",
+ "1 hour": "1 saat",
+ "2 hours": "2 saat",
+ "6 hours": "6 saat"
 }

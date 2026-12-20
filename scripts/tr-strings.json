@@ -170,5 +170,9 @@
  "30 min": "30 dk",
  "1 hour": "1 saat",
  "2 hours": "2 saat",
- "6 hours": "6 saat"
+ "6 hours": "6 saat",
+ "Hide completely in full screen video": "Tam ekran videoda tamamen gizle",
+ "Notification duration": "Bildirim süresi",
+ "Full screen": "Tam ekran",
+ "While a video plays in full screen the notch disappears entirely and does not open on hover. Notifications still appear briefly, then it hides again. Uses the \"Full screen behavior\" option under Media.": "Tam ekranda video oynarken çentik tamamen kaybolur ve üzerine gelince açılmaz. Bildirimler yine kısa bir an görünüp kaybolur. Medya bölümündeki \"Full screen behavior\" seçeneğini kullanır."
 }

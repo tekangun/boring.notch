@@ -623,7 +623,14 @@ private struct ClaudeSessionRow: View {
                 }
             }
             Spacer(minLength: 4)
-            if hovering {
+            if ClaudeSessionsManager.shared.hasPendingDecision(session) {
+                BannerActionButton(title: String(localized: "Deny"), tint: .red, compact: true) {
+                    ClaudeSessionsManager.shared.decide(session, allow: false)
+                }
+                BannerActionButton(title: String(localized: "Allow"), tint: .green, compact: true) {
+                    ClaudeSessionsManager.shared.decide(session, allow: true)
+                }
+            } else if hovering {
                 if session.hostBundleID != nil {
                     Button {
                         ClaudeSessionsManager.shared.focus(session)
@@ -753,10 +760,41 @@ struct ClosedNotchBannerView: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .frame(width: notchWidth + sideWidth * 2 - 24)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, banner.buttons.isEmpty ? 8 : 4)
                     .padding(.top, 2)
             }
+
+            if !banner.buttons.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(banner.buttons) { b in
+                        BannerActionButton(title: b.title, tint: b.tint, action: b.action)
+                    }
+                }
+                .padding(.bottom, 8)
+            }
         }
+    }
+}
+
+/// Small pill button used for Allow / Deny on banners and session rows.
+struct BannerActionButton: View {
+    let title: String
+    let tint: Color
+    var compact = false
+    let action: @MainActor () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button { action() } label: {
+            Text(title)
+                .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, compact ? 8 : 14)
+                .padding(.vertical, compact ? 2 : 4)
+                .background(Capsule().fill(tint.opacity(hovering ? 0.85 : 0.6)))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 

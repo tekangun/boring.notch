@@ -15,6 +15,7 @@ enum AppOpener {
     static let claudePersonalApps = ["com.tekangun.claude-kisisel", "com.anthropic.claudefordesktop"]
     static let claudeWorkApps = ["com.tekangun.claude-is"]
     static let antigravityApps = ["com.google.antigravity"]
+    static let chatgptApps = ["com.openai.codex", "com.openai.chat"]
 
     @discardableResult
     static func open(bundleID: String) -> Bool {

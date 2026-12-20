@@ -191,10 +191,11 @@ final class NotchInbox: ObservableObject {
         items.removeAll { $0.claudeSessionID == sessionID }
     }
 
-    /// A Claude or Antigravity host app (terminal, editor, desktop app) came to the front.
+    /// A Claude, Antigravity, or ChatGPT host app (terminal, editor, desktop app) came to the front.
     func markClaudeRead(hostBundleID: String) {
         let claudeApps = Set(AppOpener.claudePersonalApps + AppOpener.claudeWorkApps)
         let antigravityApps = Set(AppOpener.antigravityApps)
+        let chatgptApps = Set(AppOpener.chatgptApps)
         let sessions = ClaudeSessionsManager.shared.sessions
         items.removeAll { item in
             guard let sid = item.claudeSessionID else { return false }
@@ -205,7 +206,11 @@ final class NotchInbox: ObservableObject {
             let host = session?.hostBundleID ?? item.claudeHostBundleID
             if host == hostBundleID { return true }
             if host == nil {
-                return agent == .antigravity ? antigravityApps.contains(hostBundleID) : claudeApps.contains(hostBundleID)
+                switch agent {
+                case .antigravity: return antigravityApps.contains(hostBundleID)
+                case .chatgpt: return chatgptApps.contains(hostBundleID)
+                case .claude: return claudeApps.contains(hostBundleID)
+                }
             }
             return false
         }

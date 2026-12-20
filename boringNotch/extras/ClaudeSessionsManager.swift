@@ -19,6 +19,7 @@ struct ClaudeSession: Identifiable, Equatable {
     enum Agent: String, Equatable {
         case claude
         case antigravity
+        case chatgpt
     }
 
     enum State: Equatable {
@@ -38,8 +39,18 @@ struct ClaudeSession: Identifiable, Equatable {
     var started: Date
 
     var project: String {
+        if agent == .chatgpt && (cwd.contains("/Documents/Codex/") || cwd.hasSuffix("/Documents/Codex")) {
+            return "ChatGPT"
+        }
         let name = (cwd as NSString).lastPathComponent
-        return name.isEmpty ? (agent == .antigravity ? "Antigravity" : "Claude") : name
+        if name.isEmpty {
+            switch agent {
+            case .antigravity: return "Antigravity"
+            case .chatgpt: return "ChatGPT"
+            case .claude: return "Claude"
+            }
+        }
+        return name
     }
 
     var needsAttention: Bool {
@@ -219,11 +230,43 @@ final class ClaudeSessionsManager: ObservableObject {
     // MARK: Olay işleme
 
     private func ingest(_ req: HTTPRequest) {
-        if req.path.hasPrefix("/claude") {
+        if req.path.hasPrefix("/claude") || req.path.hasPrefix("/chatgpt") || req.path.hasPrefix("/codex") {
             ingestClaude(req)
         } else if req.path.hasPrefix("/antigravity") {
             ingestAntigravity(req)
         }
+    }
+
+    /// Distinguishes Codex / ChatGPT desktop hooks (which share the Claude hook schema)
+    /// from Claude Code hooks. Checks transcript_path first so cross-agent delegation
+    /// can't misclassify a session via inherited environment variables.
+    private static func isCodexRequest(_ req: HTTPRequest, obj: [String: Any]) -> Bool {
+        if req.path.hasPrefix("/chatgpt") || req.path.hasPrefix("/codex") { return true }
+        if let transcript = obj["transcript_path"] as? String, !transcript.isEmpty {
+            if transcript.contains("/.codex/") { return true }
+            if transcript.contains("/.claude") { return false }
+        }
+        if obj["turn_id"] != nil || obj["workspace_roots"] != nil { return true }
+        if let model = (obj["model"] as? String)?.lowercased(), !model.isEmpty {
+            if model.hasPrefix("claude") { return false }
+            if model.hasPrefix("gpt-") || model.hasPrefix("codex")
+                || model.hasPrefix("o1") || model.hasPrefix("o3") || model.hasPrefix("o4") {
+                return true
+            }
+        }
+        if let cwd = obj["cwd"] as? String,
+           cwd.contains("/Documents/Codex/") || cwd.hasSuffix("/Documents/Codex") {
+            return true
+        }
+        if let host = req.headers["x-host-bundle"],
+           host == "com.openai.codex" || host == "com.openai.chat" {
+            return true
+        }
+        if let hint = req.headers["x-agent"]?.lowercased(),
+           hint == "chatgpt" || hint == "codex" {
+            return true
+        }
+        return false
     }
 
     private func ingestClaude(_ req: HTTPRequest) {
@@ -233,19 +276,27 @@ final class ClaudeSessionsManager: ObservableObject {
         else { return }
 
         let cwd = obj["cwd"] as? String ?? ""
+        let existing = sessions.first { $0.id == sessionID }
+        let detectedChatGPT = Self.isCodexRequest(req, obj: obj)
+        let isChatGPT = detectedChatGPT || (existing?.agent == .chatgpt && !((obj["transcript_path"] as? String)?.contains("/.claude") ?? false))
+        let agent: ClaudeSession.Agent = isChatGPT ? .chatgpt : .claude
         let configDir = req.headers["x-claude-config-dir"] ?? ""
-        let isWork = configDir.contains("claude-is")
-        let host = req.headers["x-host-bundle"].flatMap { $0.isEmpty ? nil : $0 }
+        let isWork = isChatGPT
+            ? (cwd.isEmpty ? (existing?.isWork ?? false) : cwd.hasPrefix("/Volumes/Work"))
+            : configDir.contains("claude-is")
+        let rawHost = req.headers["x-host-bundle"].flatMap { $0.isEmpty ? nil : $0 }
+        let host = rawHost ?? (isChatGPT ? "com.openai.codex" : nil)
 
-        var session = sessions.first { $0.id == sessionID }
-            ?? ClaudeSession(id: sessionID, cwd: cwd, isWork: isWork, hostBundleID: host,
+        var session = existing
+            ?? ClaudeSession(id: sessionID, agent: agent, cwd: cwd, isWork: isWork, hostBundleID: host,
                              state: .working, updated: Date(), started: Date())
         if !cwd.isEmpty { session.cwd = cwd }
         if host != nil { session.hostBundleID = host }
+        session.agent = agent
         session.isWork = isWork
         session.updated = Date()
 
-        let key = "claude-\(sessionID)"
+        let key = "\(agent.rawValue)-\(sessionID)"
         let previous = session.state
 
         switch event {
@@ -425,7 +476,12 @@ final class ClaudeSessionsManager: ObservableObject {
     private func announce(_ s: ClaudeSession, key: String, icon: String, tint: Color,
                           status: String, detail: String?, sticky: Bool, resolvable: Bool = false) {
         let base = Defaults[.claudeBannerSeconds]
-        let isAntigravity = s.agent == .antigravity
+        let bannerBundleID: String?
+        switch s.agent {
+        case .antigravity: bannerBundleID = "com.google.antigravity"
+        case .chatgpt: bannerBundleID = "com.openai.codex"
+        case .claude: bannerBundleID = nil
+        }
         NotchBannerCenter.shared.show(
             NotchBanner(
                 key: key,
@@ -435,7 +491,7 @@ final class ClaudeSessionsManager: ObservableObject {
                 subtitle: status,
                 detail: detail,
                 badge: s.isWork ? String(localized: "Work") : nil,
-                appBundleID: isAntigravity ? "com.google.antigravity" : nil,
+                appBundleID: bannerBundleID,
                 duration: sticky ? max(base * 3, 20) : base,
                 openView: .claude,
                 action: { [agent = s.agent, host = s.hostBundleID, work = s.isWork, sid = s.id, resolvable] in
@@ -447,7 +503,8 @@ final class ClaudeSessionsManager: ObservableObject {
             )
         )
         if Defaults[.inboxEnabled] {
-            if isAntigravity {
+            switch s.agent {
+            case .antigravity:
                 NotchInbox.shared.add(InboxItem(
                     sourceID: s.isWork ? "antigravity.work" : "antigravity.personal",
                     sourceName: s.isWork ? String(localized: "Antigravity (Work)") : "Antigravity",
@@ -457,7 +514,17 @@ final class ClaudeSessionsManager: ObservableObject {
                     resolveKey: resolvable ? key : nil, claudeSessionID: s.id,
                     claudeHostBundleID: s.hostBundleID, claudeIsWork: s.isWork,
                     agent: .antigravity))
-            } else {
+            case .chatgpt:
+                NotchInbox.shared.add(InboxItem(
+                    sourceID: s.isWork ? "chatgpt.work" : "chatgpt.personal",
+                    sourceName: s.isWork ? String(localized: "ChatGPT (Work)") : "ChatGPT",
+                    bundleID: "com.openai.codex",
+                    symbol: "bubble.left.and.text.bubble.right.fill", tint: .teal,
+                    title: "\(s.project) · \(status)", body: detail ?? "",
+                    resolveKey: resolvable ? key : nil, claudeSessionID: s.id,
+                    claudeHostBundleID: s.hostBundleID, claudeIsWork: s.isWork,
+                    agent: .chatgpt))
+            case .claude:
                 NotchInbox.shared.add(InboxItem(
                     sourceID: s.isWork ? "claude.work" : "claude.personal",
                     sourceName: s.isWork ? String(localized: "Claude (Work)") : String(localized: "Claude"),
@@ -490,9 +557,12 @@ final class ClaudeSessionsManager: ObservableObject {
     /// Opens the session's host app if known, otherwise the agent's default app.
     static func openSession(agent: ClaudeSession.Agent, hostBundleID: String?, isWork: Bool) {
         if let host = hostBundleID, AppOpener.open(bundleID: host) { return }
-        if agent == .antigravity {
+        switch agent {
+        case .antigravity:
             AppOpener.openFirst(AppOpener.antigravityApps)
-        } else {
+        case .chatgpt:
+            AppOpener.openFirst(AppOpener.chatgptApps)
+        case .claude:
             AppOpener.openFirst(isWork ? AppOpener.claudeWorkApps : AppOpener.claudePersonalApps)
         }
     }

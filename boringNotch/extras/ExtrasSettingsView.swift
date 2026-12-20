@@ -298,9 +298,9 @@ struct ExtrasSettings: View {
                 Text("Clipboard history is kept in memory only, never written to disk. Copies marked concealed by password managers are skipped.")
             }
 
-            // Claude & Antigravity
+            // Claude, Antigravity & ChatGPT
             Section {
-                Defaults.Toggle(key: .claudeEnabled) { Text("Claude Code & Antigravity notifications") }
+                Defaults.Toggle(key: .claudeEnabled) { Text("AI agent notifications (Claude, Antigravity, ChatGPT)") }
                 Defaults.Toggle(key: .claudeNotifyPermission) { Text("Notify on permission requests") }
                     .disabled(!claudeEnabled)
                 Defaults.Toggle(key: .claudeNotifyDone) { Text("Notify when tasks finish") }
@@ -333,9 +333,9 @@ struct ExtrasSettings: View {
                     }
                 }
             } header: {
-                Text("Claude & Antigravity")
+                Text("Claude, Antigravity & ChatGPT")
             } footer: {
-                Text("Uses notch-claude-hook for Claude Code (~/.claude, ~/.claude-is) and notch-antigravity-hook for Gemini Antigravity (~/.gemini/config/hooks.json). Each session is tracked separately. Permission and question prompts stay visible longer until resolved. If you change the port, also change BORING_NOTCH_PORT for the hooks.")
+                Text("Uses notch-claude-hook for Claude Code (~/.claude, ~/.claude-is) and ChatGPT/Codex (~/.codex/hooks.json), and notch-antigravity-hook for Gemini Antigravity (~/.gemini/config/hooks.json). Each session is tracked separately. Permission and question prompts stay visible longer until resolved. If you change the port, also change BORING_NOTCH_PORT for the hooks.")
             }
         }
         .navigationTitle("Extras")

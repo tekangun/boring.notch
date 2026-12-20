@@ -25354,6 +25354,56 @@
           }
         }
       }
+    },
+    "ChatGPT (Work)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT (İş)"
+          }
+        }
+      }
+    },
+    "Claude, Antigravity & ChatGPT" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude, Antigravity & ChatGPT"
+          }
+        }
+      }
+    },
+    "AI agent notifications (Claude, Antigravity, ChatGPT)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapay zekâ bildirimleri (Claude, Antigravity, ChatGPT)"
+          }
+        }
+      }
+    },
+    "Claude Code, Antigravity and ChatGPT sessions will appear here.\nPermission requests and finished tasks are shown instantly." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code, Antigravity ve ChatGPT oturumları burada görünecek.\nİzin/soru istekleri ve biten işler anında bildirilir."
+          }
+        }
+      }
+    },
+    "Uses notch-claude-hook for Claude Code (~/.claude, ~/.claude-is) and ChatGPT/Codex (~/.codex/hooks.json), and notch-antigravity-hook for Gemini Antigravity (~/.gemini/config/hooks.json). Each session is tracked separately. Permission and question prompts stay visible longer until resolved. If you change the port, also change BORING_NOTCH_PORT for the hooks." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code (~/.claude, ~/.claude-is) ve ChatGPT/Codex (~/.codex/hooks.json) için notch-claude-hook, Gemini Antigravity (~/.gemini/config/hooks.json) için notch-antigravity-hook kullanılır. Her oturum ayrı izlenir. İzin ve soru istekleri çözülene kadar daha uzun görünür. Portu değiştirirsen hook'lardaki BORING_NOTCH_PORT'u da değiştir."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

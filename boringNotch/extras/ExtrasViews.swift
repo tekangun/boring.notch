@@ -548,7 +548,7 @@ struct ClaudeSessionsView: View {
                 EmptyPlaceholder(
                     icon: "sparkle",
                     text: manager.listening
-                        ? String(localized: "Claude Code and Gemini Antigravity sessions will appear here.\nPermission requests and finished tasks are shown instantly.")
+                        ? String(localized: "Claude Code, Antigravity and ChatGPT sessions will appear here.\nPermission requests and finished tasks are shown instantly.")
                         : (manager.listenerError ?? String(localized: "AI notifications are off")),
                     tint: .orange)
             } else {
@@ -566,7 +566,7 @@ struct ClaudeSessionsView: View {
     private var headerText: String {
         let base = (manager.attentionCount > 0 || manager.workingCount > 0)
             ? String(localized: "Agents")
-            : String(localized: "Claude & Antigravity")
+            : String(localized: "Claude, Antigravity & ChatGPT")
         var parts = [base]
         if manager.attentionCount > 0 { parts.append(String(localized: "\(manager.attentionCount) waiting")) }
         if manager.workingCount > 0 { parts.append(String(localized: "\(manager.workingCount) working")) }
@@ -585,6 +585,8 @@ private struct ClaudeSessionRow: View {
                 HStack(spacing: 5) {
                     if session.agent == .antigravity {
                         SourceIcon(bundleID: "com.google.antigravity", symbol: "sparkles", tint: .blue, size: 13)
+                    } else if session.agent == .chatgpt {
+                        SourceIcon(bundleID: "com.openai.codex", symbol: "bubble.left.and.text.bubble.right.fill", tint: .teal, size: 13)
                     }
                     Text(session.project)
                         .font(.system(size: 12, weight: .semibold))
@@ -595,6 +597,12 @@ private struct ClaudeSessionRow: View {
                             .font(.system(size: 9, weight: .bold))
                             .padding(.horizontal, 4).padding(.vertical, 1)
                             .background(Capsule().fill(Color.indigo.opacity(0.6)))
+                            .foregroundStyle(.white)
+                    } else if session.agent == .chatgpt {
+                        Text(verbatim: "ChatGPT")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 4).padding(.vertical, 1)
+                            .background(Capsule().fill(Color.teal.opacity(0.6)))
                             .foregroundStyle(.white)
                     }
                     if session.isWork {

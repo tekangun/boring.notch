@@ -68,6 +68,20 @@ final class ClaudeSessionsManager: ObservableObject {
     @Published private(set) var sessions: [ClaudeSession] = []
     @Published private(set) var listening = false
     @Published private(set) var listenerError: String?
+    /// Sessions whose hook is waiting for an Allow/Deny answer from the notch.
+    @Published private(set) var pendingDecisionSessionIDs: Set<String> = []
+
+    /// A PermissionRequest hook that keeps its HTTP connection open until the
+    /// user answers in the notch, the request is answered elsewhere, or it times out.
+    private struct PendingPermission {
+        let id = UUID()
+        let sessionID: String
+        let key: String
+        let signature: String
+        let conn: NWConnection
+        var timeout: Task<Void, Never>?
+    }
+    private var pendingPermissions: [PendingPermission] = []
 
     private var listener: NWListener?
     private var cancellables = Set<AnyCancellable>()
@@ -179,9 +193,13 @@ final class ClaudeSessionsManager: ObservableObject {
                     }
                     return
                 }
-                respond(conn, status: "204 No Content")
+                // notch-claude-hook posts PermissionRequest to /claude/permission and waits
+                // for the answer; the connection is held open until the user decides.
+                let canHold = request.method == "POST" && request.path.hasPrefix("/claude/permission")
+                if !canHold { respond(conn, status: "204 No Content") }
                 Task { @MainActor in
-                    ClaudeSessionsManager.shared.ingest(request)
+                    let held = ClaudeSessionsManager.shared.ingest(request, holding: canHold ? conn : nil)
+                    if canHold && !held { respond(conn, status: "204 No Content") }
                 }
                 return
             }
@@ -229,19 +247,23 @@ final class ClaudeSessionsManager: ObservableObject {
 
     // MARK: Olay işleme
 
-    private func ingest(_ req: HTTPRequest) {
+    /// Returns true when `holding` was kept open to answer a permission request later.
+    @discardableResult
+    private func ingest(_ req: HTTPRequest, holding conn: NWConnection? = nil) -> Bool {
         if req.path.hasPrefix("/claude") || req.path.hasPrefix("/chatgpt") || req.path.hasPrefix("/codex") {
-            ingestClaude(req)
+            return ingestClaude(req, holding: conn)
         } else if req.path.hasPrefix("/antigravity") {
             ingestAntigravity(req)
         }
+        return false
     }
 
-    private func ingestClaude(_ req: HTTPRequest) {
+    private func ingestClaude(_ req: HTTPRequest, holding conn: NWConnection? = nil) -> Bool {
         guard let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
               let sessionID = obj["session_id"] as? String,
               let event = obj["hook_event_name"] as? String
-        else { return }
+        else { return false }
+        var held = false
 
         let cwd = obj["cwd"] as? String ?? ""
         let existing = sessions.first { $0.id == sessionID }
@@ -269,13 +291,20 @@ final class ClaudeSessionsManager: ObservableObject {
 
         switch event {
         case "SessionEnd":
+            releasePermissions(sessionID: sessionID)
             sessions.removeAll { $0.id == sessionID }
             NotchBannerCenter.shared.dismiss(key: key)
             NotchInbox.shared.resolve(key: key)
             NotchInbox.shared.markClaudeSessionHandled(sessionID)
-            return
+            return false
 
         case "UserPromptSubmit", "PostToolUse", "PreToolUse", "SessionStart":
+            // Answered in the terminal (or a new turn began): let a waiting hook go.
+            if event == "PostToolUse" {
+                releasePermissions(sessionID: sessionID, signature: Self.signature(obj))
+            } else if event != "PreToolUse" {
+                releasePermissions(sessionID: sessionID)
+            }
             session.state = .working
             if previous != .working {
                 NotchBannerCenter.shared.dismiss(key: key)
@@ -290,7 +319,23 @@ final class ClaudeSessionsManager: ObservableObject {
             let tool = obj["tool_name"] as? String ?? String(localized: "Tool")
             let detail = Self.describe(tool: tool, input: obj["tool_input"] as? [String: Any])
             session.state = .waitingPermission(tool: tool, detail: detail)
-            if Defaults[.claudeNotifyPermission] {
+            // Only Claude Code's PermissionRequest output format is known; others get no answer.
+            if let conn, agent == .claude, Defaults[.claudeAnswerPermissions] {
+                let wait = min(max(Double(req.headers["x-notch-wait"] ?? "") ?? 45, 5), 590)
+                let requestID = holdPermission(conn, sessionID: sessionID, key: key, signature: Self.signature(obj), wait: wait)
+                held = true
+                announce(session, key: key, icon: "hand.raised.fill", tint: .orange,
+                         status: String(localized: "Needs permission"), detail: "\(tool): \(detail)",
+                         sticky: true, resolvable: true, duration: wait,
+                         buttons: [
+                            NotchBannerButton(title: String(localized: "Deny"), tint: .red) {
+                                ClaudeSessionsManager.shared.decide(sessionID: sessionID, requestID: requestID, allow: false)
+                            },
+                            NotchBannerButton(title: String(localized: "Allow"), tint: .green) {
+                                ClaudeSessionsManager.shared.decide(sessionID: sessionID, requestID: requestID, allow: true)
+                            },
+                         ])
+            } else if Defaults[.claudeNotifyPermission] {
                 announce(session, key: key, icon: "hand.raised.fill", tint: .orange,
                          status: String(localized: "Needs permission"), detail: "\(tool): \(detail)", sticky: true, resolvable: true)
             }
@@ -323,6 +368,7 @@ final class ClaudeSessionsManager: ObservableObject {
             }
 
         case "Stop":
+            releasePermissions(sessionID: sessionID)
             let summary = Self.clean(obj["last_assistant_message"] as? String ?? "")
             session.state = .done(summary: summary)
             if Defaults[.claudeNotifyDone] {
@@ -341,6 +387,84 @@ final class ClaudeSessionsManager: ObservableObject {
         } else {
             sessions.append(session)
         }
+        return held
+    }
+
+    // MARK: Answering permission requests
+
+    private func holdPermission(_ conn: NWConnection, sessionID: String, key: String, signature: String, wait: Double) -> UUID {
+        var p = PendingPermission(sessionID: sessionID, key: key, signature: signature, conn: conn)
+        let id = p.id
+        // Answer slightly before the hook's own curl gives up, so it gets a clean "no decision".
+        p.timeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(wait - 1, 1)))
+            guard !Task.isCancelled else { return }
+            self?.finish(id: id, body: nil)
+        }
+        pendingPermissions.append(p)
+        pendingDecisionSessionIDs.insert(sessionID)
+        return id
+    }
+
+    func hasPendingDecision(_ s: ClaudeSession) -> Bool {
+        pendingDecisionSessionIDs.contains(s.id)
+    }
+
+    /// Answers one waiting permission request (by default the session's oldest).
+    func decide(sessionID: String, requestID: UUID? = nil, allow: Bool) {
+        guard let p = pendingPermissions.first(where: {
+            $0.sessionID == sessionID && (requestID == nil || $0.id == requestID)
+        }) else { return }
+        var decision: [String: Any] = ["behavior": allow ? "allow" : "deny"]
+        if !allow { decision["message"] = "The user denied this request from the notch." }
+        let obj: [String: Any] = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]]
+        let body = (try? JSONSerialization.data(withJSONObject: obj)) ?? Data()
+        finish(id: p.id, body: body)
+
+        if let idx = sessions.firstIndex(where: { $0.id == sessionID }),
+           !pendingPermissions.contains(where: { $0.sessionID == sessionID }) {
+            sessions[idx].state = .working
+            sessions[idx].updated = Date()
+        }
+        NotchBannerCenter.shared.dismiss(key: p.key)
+        NotchInbox.shared.resolve(key: p.key)
+        NotchInbox.shared.markClaudeSessionHandled(sessionID)
+    }
+
+    func decide(_ s: ClaudeSession, allow: Bool) { decide(sessionID: s.id, allow: allow) }
+
+    /// Lets waiting hooks go without a decision (Claude falls back to its own prompt).
+    /// With a signature only the matching tool call is released.
+    private func releasePermissions(sessionID: String, signature: String? = nil) {
+        let ids = pendingPermissions
+            .filter { $0.sessionID == sessionID && (signature == nil || $0.signature == signature) }
+            .map(\.id)
+        ids.forEach { finish(id: $0, body: nil) }
+    }
+
+    private func finish(id: UUID, body: Data?) {
+        guard let idx = pendingPermissions.firstIndex(where: { $0.id == id }) else { return }
+        let p = pendingPermissions.remove(at: idx)
+        p.timeout?.cancel()
+        if let body {
+            Self.respond(p.conn, status: "200 OK", body: body)
+        } else {
+            Self.respond(p.conn, status: "204 No Content")
+        }
+        if !pendingPermissions.contains(where: { $0.sessionID == p.sessionID }) {
+            pendingDecisionSessionIDs.remove(p.sessionID)
+            // Timed out or answered elsewhere: the banner's buttons no longer do anything.
+            if body == nil { NotchBannerCenter.shared.dismiss(key: p.key) }
+        }
+    }
+
+    /// Identifies a tool call across PermissionRequest and PostToolUse.
+    private static func signature(_ obj: [String: Any]) -> String {
+        let tool = obj["tool_name"] as? String ?? ""
+        let input = (obj["tool_input"] as? [String: Any]).flatMap {
+            try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys])
+        }.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return tool + "|" + input
     }
 
     private func ingestAntigravity(_ req: HTTPRequest) {
@@ -442,7 +566,8 @@ final class ClaudeSessionsManager: ObservableObject {
     }
 
     private func announce(_ s: ClaudeSession, key: String, icon: String, tint: Color,
-                          status: String, detail: String?, sticky: Bool, resolvable: Bool = false) {
+                          status: String, detail: String?, sticky: Bool, resolvable: Bool = false,
+                          duration: Double? = nil, buttons: [NotchBannerButton] = []) {
         let base = Defaults[.claudeBannerSeconds]
         let bannerBundleID: String?
         switch s.agent {
@@ -460,8 +585,9 @@ final class ClaudeSessionsManager: ObservableObject {
                 detail: detail,
                 badge: s.isWork ? String(localized: "Work") : nil,
                 appBundleID: bannerBundleID,
-                duration: sticky ? max(base * 3, 20) : base,
+                duration: duration ?? (sticky ? max(base * 3, 20) : base),
                 openView: .claude,
+                buttons: buttons,
                 action: { [agent = s.agent, host = s.hostBundleID, work = s.isWork, sid = s.id, resolvable] in
                     ClaudeSessionsManager.openSession(agent: agent, hostBundleID: host, isWork: work)
                     if !resolvable {
@@ -513,6 +639,7 @@ final class ClaudeSessionsManager: ObservableObject {
     }
 
     func remove(_ s: ClaudeSession) {
+        releasePermissions(sessionID: s.id)
         sessions.removeAll { $0.id == s.id }
         NotchBannerCenter.shared.dismiss(key: "\(s.agent.rawValue)-\(s.id)")
     }

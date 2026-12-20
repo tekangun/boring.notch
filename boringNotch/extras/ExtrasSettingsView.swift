@@ -325,6 +325,13 @@ struct ExtrasSettings: View {
                         .multilineTextAlignment(.trailing)
                 }
                 .disabled(!claudeEnabled)
+                HStack {
+                    Text("Hook token")
+                    Spacer()
+                    Button("Regenerate") { ClaudeSessionsManager.regenerateHookToken() }
+                }
+                .help(String(localized: "Hooks must send this secret. They read it from the app's settings on every event, so regenerating takes effect right away."))
+                .disabled(!claudeEnabled)
                 HStack(spacing: 6) {
                     Circle().fill(claude.listening ? .green : .red).frame(width: 8, height: 8)
                     if claude.listening {

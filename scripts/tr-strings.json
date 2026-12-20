@@ -173,5 +173,8 @@
  "6 hours": "6 saat",
  "Allow": "İzin ver",
  "Deny": "Reddet",
- "Answer Claude Code permission requests from the notch": "Claude Code izin isteklerini çentikten yanıtla"
+ "Answer Claude Code permission requests from the notch": "Claude Code izin isteklerini çentikten yanıtla",
+ "Hook token": "Hook anahtarı",
+ "Regenerate": "Yenile",
+ "Hooks must send this secret. They read it from the app's settings on every event, so regenerating takes effect right away.": "Hook'lar bu gizli anahtarı göndermek zorunda. Her olayda uygulama ayarlarından okudukları için yenileme hemen geçerli olur."
 }

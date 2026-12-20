@@ -128,6 +128,9 @@ extension Defaults.Keys {
     static let autoHideStyle = Key<AutoHideStyle>("autoHideStyle", default: .fade)
     static let autoHideFadeOpacity = Key<Double>("autoHideFadeOpacity", default: 0.35)
     static let autoHideOnlyWithoutCamera = Key<Bool>("autoHideOnlyWithoutCamera", default: false)
+    /// Tam ekran videoda çentik tamamen kaybolur; yalnız bildirim şeritleri kısa süre görünür.
+    static let hideCompletelyInFullscreen = Key<Bool>("hideCompletelyInFullscreen", default: true)
+    static let fullscreenBannerDuration = Key<Double>("fullscreenBannerDuration", default: 3)
 
     // MARK: Open notch width
     static let openNotchWidthMode = Key<OpenNotchWidthMode>("openNotchWidthMode2", default: .automatic)

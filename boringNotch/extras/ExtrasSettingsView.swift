@@ -14,6 +14,8 @@ struct ExtrasSettings: View {
     @Default(.idlePlayer) var idlePlayer
 
     @Default(.autoHideWhenIdle) var autoHideWhenIdle
+    @Default(.hideCompletelyInFullscreen) var hideCompletelyInFullscreen
+    @Default(.fullscreenBannerDuration) var fullscreenBannerDuration
     @Default(.autoHideDelay) var autoHideDelay
     @Default(.autoHideStyle) var autoHideStyle
     @Default(.autoHideFadeOpacity) var autoHideFadeOpacity
@@ -121,6 +123,21 @@ struct ExtrasSettings: View {
                 Text("Auto-hide")
             } footer: {
                 Text("When music, timer, or banners are not active the notch fades or disappears, even if unread notifications remain (it wakes briefly when new ones arrive). Move the pointer to the top center of the screen to bring it back.")
+            }
+
+            // Full screen video
+            Section {
+                Defaults.Toggle(key: .hideCompletelyInFullscreen) { Text("Hide completely in full screen video") }
+                HStack {
+                    Text("Notification duration")
+                    Slider(value: $fullscreenBannerDuration, in: 1...6, step: 0.5)
+                    Text(verbatim: String(format: "%.1f s", fullscreenBannerDuration)).foregroundStyle(.secondary).frame(width: 52)
+                }
+                .disabled(!hideCompletelyInFullscreen)
+            } header: {
+                Text("Full screen")
+            } footer: {
+                Text("While a video plays in full screen the notch disappears entirely and does not open on hover. Notifications still appear briefly, then it hides again. Uses the \"Full screen behavior\" option under Media.")
             }
 
             // Open notch size

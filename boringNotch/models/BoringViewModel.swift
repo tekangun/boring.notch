@@ -27,6 +27,9 @@ class BoringViewModel: NSObject, ObservableObject {
     var cancellables: Set<AnyCancellable> = []
     
     @Published var hideOnClosed: Bool = true
+    /// Bir bildirim şeridi şu an gösteriliyor mu (tam ekranda çentiği geçici açar).
+    /// ContentView, NotchBannerCenter'dan günceller.
+    @Published var bannerActive: Bool = false
 
     @Published var edgeAutoOpenActive: Bool = false
     @Published var isHoveringCalendar: Bool = false
@@ -68,6 +71,11 @@ class BoringViewModel: NSObject, ObservableObject {
         
         setupDetectorObserver()
     }
+
+    /// Tam ekran (video) modunda çentik tamamen gizlenir; yalnız bildirimler görünür.
+    var fullscreenVideoMode: Bool {
+        hideOnClosed && Defaults[.hideCompletelyInFullscreen]
+    }
     
     private func setupDetectorObserver() {
         // Publisher for the user’s fullscreen detection setting
@@ -105,7 +113,9 @@ class BoringViewModel: NSObject, ObservableObject {
     // Computed property for effective notch height
     var effectiveClosedNotchHeight: CGFloat {
         let currentScreen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) }
-        let noNotchAndFullscreen = hideOnClosed && (currentScreen?.safeAreaInsets.top ?? 0 <= 0 || currentScreen == nil)
+        let bannerInFullscreen = fullscreenVideoMode && bannerActive && notchState == .closed
+        let noNotchAndFullscreen = hideOnClosed && !bannerInFullscreen
+            && (currentScreen?.safeAreaInsets.top ?? 0 <= 0 || currentScreen == nil)
         return noNotchAndFullscreen ? 0 : closedNotchSize.height
     }
 

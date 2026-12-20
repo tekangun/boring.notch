@@ -25464,6 +25464,46 @@
           }
         }
       }
+    },
+    "Hide completely in full screen video" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam ekran videoda tamamen gizle"
+          }
+        }
+      }
+    },
+    "Notification duration" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirim süresi"
+          }
+        }
+      }
+    },
+    "Full screen" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam ekran"
+          }
+        }
+      }
+    },
+    "While a video plays in full screen the notch disappears entirely and does not open on hover. Notifications still appear briefly, then it hides again. Uses the \"Full screen behavior\" option under Media." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam ekranda video oynarken çentik tamamen kaybolur ve üzerine gelince açılmaz. Bildirimler yine kısa bir an görünüp kaybolur. Medya bölümündeki \"Full screen behavior\" seçeneğini kullanır."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

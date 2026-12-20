@@ -170,5 +170,8 @@
  "30 min": "30 dk",
  "1 hour": "1 saat",
  "2 hours": "2 saat",
- "6 hours": "6 saat"
+ "6 hours": "6 saat",
+ "Allow": "İzin ver",
+ "Deny": "Reddet",
+ "Answer Claude Code permission requests from the notch": "Claude Code izin isteklerini çentikten yanıtla"
 }

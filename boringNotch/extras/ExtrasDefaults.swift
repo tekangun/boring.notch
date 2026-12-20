@@ -163,6 +163,7 @@ extension Defaults.Keys {
     static let claudeEnabled = Key<Bool>("claudeEnabled", default: true)
     static let claudePort = Key<Int>("claudePort", default: 48765)
     static let claudeNotifyPermission = Key<Bool>("claudeNotifyPermission", default: true)
+    static let claudeAnswerPermissions = Key<Bool>("claudeAnswerPermissions", default: true)
     static let claudeNotifyDone = Key<Bool>("claudeNotifyDone", default: true)
     static let claudeNotifyIdle = Key<Bool>("claudeNotifyIdle", default: false)
     static let claudeBannerSeconds = Key<Double>("claudeBannerSeconds", default: 6)

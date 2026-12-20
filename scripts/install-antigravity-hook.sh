@@ -48,4 +48,7 @@ with open(path, "w", encoding="utf-8") as f:
     f.write("\n")
 print(f"{path}: boring-notch hook eklendi")
 PY
+if ! /usr/bin/defaults read "${BORING_NOTCH_BUNDLE:-theboringteam.boringnotch}" claudeHookToken >/dev/null 2>&1; then
+  echo "Uyarı: Boring Notch hook anahtarı henüz yok. Uygulamayı bir kez açın; anahtarsız olaylar reddedilir."
+fi
 echo "Tamam. Antigravity yeni tur/oturumlarda hook'ları otomatik alır."

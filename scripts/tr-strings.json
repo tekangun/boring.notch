@@ -170,5 +170,8 @@
  "30 min": "30 dk",
  "1 hour": "1 saat",
  "2 hours": "2 saat",
- "6 hours": "6 saat"
+ "6 hours": "6 saat",
+ "Hook token": "Hook anahtarı",
+ "Regenerate": "Yenile",
+ "Hooks must send this secret. They read it from the app's settings on every event, so regenerating takes effect right away.": "Hook'lar bu gizli anahtarı göndermek zorunda. Her olayda uygulama ayarlarından okudukları için yenileme hemen geçerli olur."
 }

@@ -13,6 +13,7 @@ import AppKit
 import Combine
 import Defaults
 import Network
+import Security
 import SwiftUI
 
 struct ClaudeSession: Identifiable, Equatable {
@@ -103,6 +104,7 @@ final class ClaudeSessionsManager: ObservableObject {
 
     func start() {
         guard listener == nil else { return }
+        Self.ensureHookToken()
         let portValue = UInt16(clamping: Defaults[.claudePort])
         guard let port = NWEndpoint.Port(rawValue: portValue) else { return }
         do {
@@ -161,6 +163,10 @@ final class ClaudeSessionsManager: ObservableObject {
             if let data { buf.append(data) }
 
             if let request = HTTPRequest.parse(buf) {
+                if let rejection = authorize(request) {
+                    respond(conn, status: rejection)
+                    return
+                }
                 if request.method == "GET" && request.path.hasPrefix("/snapshot") {
                     let query = request.path.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
                     Task { @MainActor in
@@ -179,6 +185,10 @@ final class ClaudeSessionsManager: ObservableObject {
                     }
                     return
                 }
+                guard request.method == "POST" else {
+                    respond(conn, status: "405 Method Not Allowed")
+                    return
+                }
                 respond(conn, status: "204 No Content")
                 Task { @MainActor in
                     ClaudeSessionsManager.shared.ingest(request)
@@ -191,6 +201,76 @@ final class ClaudeSessionsManager: ObservableObject {
             }
             receive(conn, buffer: buf)
         }
+    }
+
+    // MARK: Erişim denetimi
+
+    /// Creates the hook token on first start (32 random bytes, hex).
+    static func ensureHookToken() {
+        guard Defaults[.claudeHookToken].count < 32 else { return }
+        Defaults[.claudeHookToken] = makeToken()
+    }
+
+    /// Replaces the hook token. Hooks pick up the new value on their next event.
+    static func regenerateHookToken() {
+        Defaults[.claudeHookToken] = makeToken()
+    }
+
+    nonisolated private static func makeToken() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
+            for i in bytes.indices { bytes[i] = UInt8.random(in: 0...255) }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Returns an HTTP status line when the request must be refused, nil when it is allowed.
+    /// Browsers can reach 127.0.0.1 too (form posts, fetch, DNS rebinding), so:
+    /// - anything carrying browser-only headers (Origin, Sec-Fetch-*) is refused;
+    /// - Host must name the loopback address (stops DNS rebinding);
+    /// - POST bodies must be application/json (a page can't send that without a preflight);
+    /// - every endpoint needs the shared token in X-Notch-Token.
+    nonisolated static func authorize(_ req: HTTPRequest) -> String? {
+        let h = req.headers
+        if h["origin"] != nil || h["sec-fetch-site"] != nil || h["sec-fetch-mode"] != nil
+            || h["sec-fetch-dest"] != nil {
+            return "403 Forbidden"
+        }
+        guard let host = h["host"], isLoopbackHost(host) else { return "403 Forbidden" }
+        switch req.method {
+        case "GET", "POST": break
+        default: return "405 Method Not Allowed"
+        }
+        if req.method == "POST" {
+            let type = (h["content-type"] ?? "").split(separator: ";").first
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+            guard type == "application/json" else { return "415 Unsupported Media Type" }
+        }
+        let expected = Defaults[.claudeHookToken]
+        guard expected.count >= 32, let given = h["x-notch-token"],
+              constantTimeEqual(given, expected)
+        else { return "401 Unauthorized" }
+        return nil
+    }
+
+    nonisolated static func isLoopbackHost(_ host: String) -> Bool {
+        var name = host.lowercased()
+        if name.hasPrefix("[") {
+            // [::1]:port
+            guard let end = name.firstIndex(of: "]") else { return false }
+            name = String(name[name.index(after: name.startIndex)..<end])
+        } else if let colon = name.lastIndex(of: ":") {
+            name = String(name[..<colon])
+        }
+        return name == "127.0.0.1" || name == "localhost" || name == "::1"
+    }
+
+    nonisolated static func constantTimeEqual(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        var diff: UInt8 = 0
+        for i in 0..<x.count { diff |= x[i] ^ y[i] }
+        return diff == 0
     }
 
     nonisolated private static func respond(_ conn: NWConnection, status: String, body: Data = Data()) {

@@ -166,6 +166,7 @@ extension Defaults.Keys {
     /// on first start; hooks read it with `defaults read theboringteam.boringnotch claudeHookToken`.
     static let claudeHookToken = Key<String>("claudeHookToken", default: "")
     static let claudeNotifyPermission = Key<Bool>("claudeNotifyPermission", default: true)
+    static let claudeAnswerPermissions = Key<Bool>("claudeAnswerPermissions", default: true)
     static let claudeNotifyDone = Key<Bool>("claudeNotifyDone", default: true)
     static let claudeNotifyIdle = Key<Bool>("claudeNotifyIdle", default: false)
     static let claudeBannerSeconds = Key<Double>("claudeBannerSeconds", default: 6)

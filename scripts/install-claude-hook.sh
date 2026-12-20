@@ -28,12 +28,20 @@ data = json.load(open(path)) if os.path.exists(path) and os.path.getsize(path) e
 hooks = data.setdefault("hooks", {})
 events = {"PermissionRequest": "*", "PostToolUse": "*", "Notification": None,
           "Stop": None, "UserPromptSubmit": None, "SessionEnd": None}
-added = 0
+# PermissionRequest waits for the notch's Allow/Deny answer (NOTCH_PERMISSION_WAIT, default 45 s).
+timeouts = {"PermissionRequest": 60}
+added = updated = 0
 for event, matcher in events.items():
     entries = hooks.setdefault(event, [])
-    if any("notch-claude-hook" in h.get("command", "") for e in entries for h in e.get("hooks", [])):
+    mine = [h for e in entries for h in e.get("hooks", []) if "notch-claude-hook" in h.get("command", "")]
+    if mine:
+        for h in mine:
+            want = timeouts.get(event, 5)
+            if h.get("timeout", 0) < want:
+                h["timeout"] = want
+                updated += 1
         continue
-    entry = {"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}
+    entry = {"hooks": [{"type": "command", "command": cmd, "timeout": timeouts.get(event, 5)}]}
     if matcher:
         entry = {"matcher": matcher, **entry}
     entries.append(entry)
@@ -41,7 +49,7 @@ for event, matcher in events.items():
 with open(path, "w") as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
     f.write("\n")
-print(f"{path}: {added} hook eklendi")
+print(f"{path}: {added} hook eklendi, {updated} hook süresi güncellendi")
 PY
 done
 if ! /usr/bin/defaults read "${BORING_NOTCH_BUNDLE:-theboringteam.boringnotch}" claudeHookToken >/dev/null 2>&1; then

@@ -20,8 +20,16 @@ struct NotchBanner: Identifiable, Equatable {
     var duration: TimeInterval = 6
     var openView: NotchViews? = nil // tab to open when there is no action
     var action: (@MainActor () -> Void)? = nil  // e.g. open the source app
+    var buttons: [NotchBannerButton] = []       // e.g. Allow / Deny for a permission request
 
     static func == (lhs: NotchBanner, rhs: NotchBanner) -> Bool { lhs.id == rhs.id }
+}
+
+struct NotchBannerButton: Identifiable {
+    let id = UUID()
+    var title: String
+    var tint: Color
+    var action: @MainActor () -> Void
 }
 
 @MainActor

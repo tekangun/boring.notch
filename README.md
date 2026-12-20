@@ -41,7 +41,8 @@ Müzik, hava durumu ve takvim tek satırda. Sütun genişlikleri çentik genişl
 
 - Claude Code oturumlarının **izin istekleri**, **giriş beklemeleri** ve **biten işleri** anlık bildirim olarak gelir.
 - Birden fazla oturum ve birden fazla Claude yapılandırması (ör. kişisel `~/.claude`, iş `~/.claude-is`) ayrı ayrı izlenir; iş oturumları “İş” etiketi taşır.
-- Uygulama yalnız `127.0.0.1:48765` adresini dinler. Hook betiği olayı oraya gönderir ve Claude'u hiçbir zaman engellemez.
+- Uygulama yalnız `127.0.0.1:48765` adresini dinler. Hook betiği olayı oraya gönderir; izin istekleri dışında Claude'u hiçbir zaman engellemez.
+- **İzin isteklerini çentikten yanıtlama:** izin isteğinde çentikte **İzin ver / Reddet** düğmeleri çıkar (şeritte ve açık çentikteki oturum satırında). Hook en fazla 45 saniye bekler (`NOTCH_PERMISSION_WAIT` ile değişir). Uygulama kapalıysa, süre dolarsa ya da terminalden yanıtlarsanız Claude kendi izin sorusuyla normal devam eder. Ayarlar > Ekstralar'dan kapatılabilir.
 - Dinleyici yalnız uygulamanın ürettiği anahtarı (`X-Notch-Token`) taşıyan istekleri kabul eder; tarayıcıdan gelen istekler (Origin/Sec-Fetch başlıkları, yerel olmayan Host, JSON olmayan gövde) reddedilir. Hook betikleri anahtarı her olayda `defaults read theboringteam.boringnotch claudeHookToken` ile okur. Eski hook betikleri anahtar göndermediği için kurulum betiklerini yeniden çalıştırın. Elle test: `curl -H "X-Notch-Token: $(defaults read theboringteam.boringnotch claudeHookToken)" http://127.0.0.1:48765/status`
 
 ### Araçlar
@@ -92,6 +93,7 @@ cd boring.notch
 Betik:
 - `notch-claude-hook`'u `~/Developer/bin` (varsa) ya da `~/.local/bin` altına kopyalar.
 - `settings.json` dosyasına hook'ları ekler. Var olan hook'lara dokunmaz, önce yedek alır, tekrar çalıştırmak güvenlidir.
+- İzin isteği hook'unun süresini 60 saniyeye çıkarır (eski kurulumlarda betiği bir kez daha çalıştırın).
 
 Hook'lar yeni açılan Claude Code oturumlarında devreye girer.
 

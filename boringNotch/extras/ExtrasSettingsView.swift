@@ -303,6 +303,8 @@ struct ExtrasSettings: View {
                 Defaults.Toggle(key: .claudeEnabled) { Text("AI agent notifications (Claude, Antigravity, ChatGPT)") }
                 Defaults.Toggle(key: .claudeNotifyPermission) { Text("Notify on permission requests") }
                     .disabled(!claudeEnabled)
+                Defaults.Toggle(key: .claudeAnswerPermissions) { Text("Answer Claude Code permission requests from the notch") }
+                    .disabled(!claudeEnabled)
                 Defaults.Toggle(key: .claudeNotifyDone) { Text("Notify when tasks finish") }
                     .disabled(!claudeEnabled)
                 Defaults.Toggle(key: .claudeNotifyIdle) { Text("Notify when a session waits for input") }

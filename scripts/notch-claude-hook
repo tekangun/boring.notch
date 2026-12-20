@@ -2,11 +2,17 @@
 # notch-claude-hook: Claude Code ve ChatGPT/Codex hook olayını Boring Notch'a iletir.
 # stdin'deki hook JSON'unu 127.0.0.1:$BORING_NOTCH_PORT/claude adresine gönderir;
 # Boring Notch (ve X-Agent başlığı) Codex ile Claude Code oturumlarını ayırır.
-# Engellemez, karar vermez, çıktı üretmez; uygulama kapalıysa sessizce geçer.
+#
+# Diğer olaylarda engellemez, çıktı üretmez; uygulama kapalıysa sessizce geçer.
+# Claude Code PermissionRequest olayında çentikteki İzin ver / Reddet yanıtını
+# en fazla $NOTCH_PERMISSION_WAIT saniye (varsayılan 45) bekler ve kararı Claude'a
+# JSON olarak döndürür. Uygulama kapalıysa, süre dolarsa ya da yanıt terminalden
+# verilirse hiçbir şey yazmaz; Claude kendi izin sorusuyla normal devam eder.
 # Uygulama yalnız doğru X-Notch-Token başlığını taşıyan istekleri kabul eder; anahtar
 # uygulamanın ayarlarından okunur (BORING_NOTCH_TOKEN ile elle de verilebilir).
 PORT="${BORING_NOTCH_PORT:-48765}"
 BUNDLE="${BORING_NOTCH_BUNDLE:-theboringteam.boringnotch}"
+WAIT="${NOTCH_PERMISSION_WAIT:-45}"
 TMP=$(mktemp -t notchhook) || exit 0
 cat > "$TMP"
 
@@ -15,6 +21,24 @@ PARENT_CMD=$(ps -o comm= -p "$PPID" 2>/dev/null || true)
 case "$PARENT_CMD" in
   *codex*|*Codex*|*ChatGPT*) AGENT_HINT="chatgpt" ;;
 esac
+
+if [ -z "$AGENT_HINT" ] && [ "$WAIT" -gt 0 ] 2>/dev/null \
+   && grep -Eq '"hook_event_name"[[:space:]]*:[[:space:]]*"PermissionRequest"' "$TMP"; then
+  TOKEN="${BORING_NOTCH_TOKEN:-$(/usr/bin/defaults read "$BUNDLE" claudeHookToken 2>/dev/null)}"
+  RESP=$(/usr/bin/curl -s --noproxy 127.0.0.1 --connect-timeout 1 --max-time $((WAIT + 3)) -X POST \
+    -H "Content-Type: application/json" \
+    -H "X-Claude-Config-Dir: ${CLAUDE_CONFIG_DIR:-$HOME/.claude}" \
+    -H "X-Host-Bundle: ${__CFBundleIdentifier:-}" \
+    -H "X-Agent: $AGENT_HINT" \
+    -H "X-Notch-Wait: $WAIT" \
+    -H "X-Notch-Token: $TOKEN" \
+    --data-binary "@$TMP" "http://127.0.0.1:$PORT/claude/permission" 2>/dev/null) || RESP=""
+  rm -f "$TMP"
+  case "$RESP" in
+    *'"hookSpecificOutput"'*) printf '%s\n' "$RESP" ;;
+  esac
+  exit 0
+fi
 
 (
   TOKEN="${BORING_NOTCH_TOKEN:-$(/usr/bin/defaults read "$BUNDLE" claudeHookToken 2>/dev/null)}"

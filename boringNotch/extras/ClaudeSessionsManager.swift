@@ -667,13 +667,13 @@ final class ClaudeSessionsManager: ObservableObject {
                 appBundleID: bannerBundleID,
                 duration: duration ?? (sticky ? max(base * 3, 20) : base),
                 openView: .claude,
-                buttons: buttons,
                 action: { [agent = s.agent, host = s.hostBundleID, work = s.isWork, sid = s.id, resolvable] in
                     ClaudeSessionsManager.openSession(agent: agent, hostBundleID: host, isWork: work)
                     if !resolvable {
                         NotchInbox.shared.markClaudeSessionHandled(sid)
                     }
-                }
+                },
+                buttons: buttons
             )
         )
         if Defaults[.inboxEnabled] {

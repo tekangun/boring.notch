@@ -5,6 +5,7 @@
 //  Kapalı çentikte kısa süreli bildirim şeridi (Claude, zamanlayıcı...).
 //
 
+import Defaults
 import SwiftUI
 
 struct NotchBanner: Identifiable, Equatable {
@@ -74,10 +75,18 @@ final class NotchBannerCenter: ObservableObject {
         hideTask?.cancel()
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { current = banner }
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(banner.duration))
+            try? await Task.sleep(for: .seconds(Self.effectiveDuration(for: banner)))
             guard !Task.isCancelled else { return }
             self?.next()
         }
+    }
+
+    /// Tam ekranda video izlenirken şerit yalnız kısa bir an görünür.
+    private static func effectiveDuration(for banner: NotchBanner) -> TimeInterval {
+        let fullscreen = Defaults[.hideCompletelyInFullscreen]
+            && Defaults[.hideNotchOption] != .never
+            && FullscreenMediaDetector.shared.fullscreenStatus.values.contains(true)
+        return fullscreen ? min(banner.duration, Defaults[.fullscreenBannerDuration]) : banner.duration
     }
 
     private func next() {

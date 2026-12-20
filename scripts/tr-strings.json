@@ -176,5 +176,9 @@
  "Answer Claude Code permission requests from the notch": "Claude Code izin isteklerini çentikten yanıtla",
  "Hook token": "Hook anahtarı",
  "Regenerate": "Yenile",
- "Hooks must send this secret. They read it from the app's settings on every event, so regenerating takes effect right away.": "Hook'lar bu gizli anahtarı göndermek zorunda. Her olayda uygulama ayarlarından okudukları için yenileme hemen geçerli olur."
+ "Hooks must send this secret. They read it from the app's settings on every event, so regenerating takes effect right away.": "Hook'lar bu gizli anahtarı göndermek zorunda. Her olayda uygulama ayarlarından okudukları için yenileme hemen geçerli olur.",
+ "Hide completely in full screen video": "Tam ekran videoda tamamen gizle",
+ "Notification duration": "Bildirim süresi",
+ "Full screen": "Tam ekran",
+ "While a video plays in full screen the notch disappears entirely and does not open on hover. Notifications still appear briefly, then it hides again. Uses the \"Full screen behavior\" option under Media.": "Tam ekranda video oynarken çentik tamamen kaybolur ve üzerine gelince açılmaz. Bildirimler yine kısa bir an görünüp kaybolur. Medya bölümündeki \"Full screen behavior\" seçeneğini kullanır."
 }

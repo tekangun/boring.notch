@@ -48,6 +48,7 @@ struct ContentView: View {
     @Default(.autoHideOnlyWithoutCamera) var autoHideOnlyWithoutCamera
     @Default(.autoHideStyle) var autoHideStyle
     @Default(.autoHideFadeOpacity) var autoHideFadeOpacity
+    @Default(.hideCompletelyInFullscreen) var hideCompletelyInFullscreen
     @Default(.inboxEnabled) var inboxEnabled
     @ObservedObject var inbox = NotchInbox.shared
     @State private var idleHidden = false
@@ -102,7 +103,7 @@ struct ContentView: View {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
         }
 
-        if bannerCenter.current != nil && vm.notchState == .closed && !vm.hideOnClosed {
+        if bannerCenter.current != nil && vm.notchState == .closed && bannerAllowedWhenClosed {
             chinWidth = max(chinWidth, vm.closedNotchSize.width + 300)
         }
 
@@ -114,6 +115,21 @@ struct ContentView: View {
         showSongTitleInClosedNotch
             && !(coordinator.expandingView.show && coordinator.expandingView.type == .music
                  && Defaults[.sneakPeekStyles] == .inline)
+    }
+
+    /// Tam ekran video modu: çentik kapalıyken tamamen görünmez.
+    private var fullscreenVideoMode: Bool {
+        vm.hideOnClosed && hideCompletelyInFullscreen
+    }
+
+    /// Kapalı çentikte bildirim şeridi gösterilebilir mi? (tam ekran video modunda da evet)
+    private var bannerAllowedWhenClosed: Bool {
+        !vm.hideOnClosed || fullscreenVideoMode
+    }
+
+    /// Tam ekranda video izlenirken çentik tamamen gizli (bildirim yokken).
+    private var fullscreenHidden: Bool {
+        fullscreenVideoMode && vm.notchState == .closed && bannerCenter.current == nil
     }
 
     /// Çentikte gösterilecek etkin bir şey var mı? (yoksa otomatik gizlenir)
@@ -375,6 +391,12 @@ struct ContentView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: windowSize.width, maxHeight: windowSize.height, alignment: .top)
         .compositingGroup()
+        .opacity(fullscreenHidden ? 0 : 1)
+        .allowsHitTesting(!fullscreenHidden)
+        .animation(.easeInOut(duration: 0.3), value: fullscreenHidden)
+        .onChange(of: bannerCenter.current != nil, initial: true) { _, active in
+            vm.bannerActive = active
+        }
         .scaleEffect(
             x: gestureScale,
             y: gestureScale,
@@ -433,7 +455,7 @@ struct ContentView: View {
                     .padding(.top, 40)
                     Spacer()
                 } else {
-                    if let banner = bannerCenter.current, vm.notchState == .closed && !vm.hideOnClosed {
+                    if let banner = bannerCenter.current, vm.notchState == .closed && bannerAllowedWhenClosed {
                         ClosedNotchBannerView(
                             banner: banner,
                             notchWidth: vm.closedNotchSize.width,

@@ -52,4 +52,7 @@ with open(path, "w") as f:
 print(f"{path}: {added} hook eklendi, {updated} hook süresi güncellendi")
 PY
 done
+if ! /usr/bin/defaults read "${BORING_NOTCH_BUNDLE:-theboringteam.boringnotch}" claudeHookToken >/dev/null 2>&1; then
+  echo "Uyarı: Boring Notch hook anahtarı henüz yok. Uygulamayı bir kez açın; anahtarsız olaylar reddedilir."
+fi
 echo "Tamam. Açık Claude Code oturumları hook'ları yeni oturumda alır."

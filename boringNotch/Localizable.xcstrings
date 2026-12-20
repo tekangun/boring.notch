@@ -25435,6 +25435,36 @@
         }
       }
     },
+    "Hook token" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hook anahtarı"
+          }
+        }
+      }
+    },
+    "Regenerate" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenile"
+          }
+        }
+      }
+    },
+    "Hooks must send this secret. They read it from the app's settings on every event, so regenerating takes effect right away." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hook'lar bu gizli anahtarı göndermek zorunda. Her olayda uygulama ayarlarından okudukları için yenileme hemen geçerli olur."
+          }
+        }
+      }
+    },
     "Hide completely in full screen video" : {
       "localizations" : {
         "tr" : {

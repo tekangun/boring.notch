@@ -3,15 +3,18 @@
 # stdin'deki hook JSON'unu 127.0.0.1:$BORING_NOTCH_PORT/antigravity adresine gönderir.
 # Antigravity stdout'u katı protojson olarak ayrıştırır; hemen "{}" döner ve engellemez.
 PORT="${BORING_NOTCH_PORT:-48765}"
+BUNDLE="${BORING_NOTCH_BUNDLE:-theboringteam.boringnotch}"
 HOST_BUNDLE="${__CFBundleIdentifier:-com.google.antigravity}"
 TMP=$(mktemp -t notchagy) || { printf '{}\n'; exit 0; }
 cat > "$TMP"
 printf '{}\n'
 (
-  /usr/bin/python3 - "$TMP" "$PORT" "$HOST_BUNDLE" <<'PY'
+  TOKEN="${BORING_NOTCH_TOKEN:-$(/usr/bin/defaults read "$BUNDLE" claudeHookToken 2>/dev/null)}"
+  NOTCH_TOKEN="$TOKEN" /usr/bin/python3 - "$TMP" "$PORT" "$HOST_BUNDLE" <<'PY'
 import json, os, sys, urllib.request
 
 tmp_path, port, host_bundle = sys.argv[1], sys.argv[2], sys.argv[3]
+token = os.environ.get("NOTCH_TOKEN", "")
 try:
     with open(tmp_path, "r", encoding="utf-8") as f:
         raw = f.read().strip()
@@ -53,6 +56,7 @@ try:
         headers={
             "Content-Type": "application/json",
             "X-Host-Bundle": host_bundle,
+            "X-Notch-Token": token,
         },
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))

@@ -13,6 +13,7 @@ import AppKit
 import Combine
 import Defaults
 import Network
+import Security
 import SwiftUI
 
 struct ClaudeSession: Identifiable, Equatable {
@@ -117,6 +118,7 @@ final class ClaudeSessionsManager: ObservableObject {
 
     func start() {
         guard listener == nil else { return }
+        Self.ensureHookToken()
         let portValue = UInt16(clamping: Defaults[.claudePort])
         guard let port = NWEndpoint.Port(rawValue: portValue) else { return }
         do {
@@ -175,6 +177,10 @@ final class ClaudeSessionsManager: ObservableObject {
             if let data { buf.append(data) }
 
             if let request = HTTPRequest.parse(buf) {
+                if let rejection = authorize(request) {
+                    respond(conn, status: rejection)
+                    return
+                }
                 if request.method == "GET" && request.path.hasPrefix("/snapshot") {
                     let query = request.path.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
                     Task { @MainActor in
@@ -193,6 +199,10 @@ final class ClaudeSessionsManager: ObservableObject {
                     }
                     return
                 }
+                guard request.method == "POST" else {
+                    respond(conn, status: "405 Method Not Allowed")
+                    return
+                }
                 // notch-claude-hook posts PermissionRequest to /claude/permission and waits
                 // for the answer; the connection is held open until the user decides.
                 let canHold = request.method == "POST" && request.path.hasPrefix("/claude/permission")
@@ -209,6 +219,76 @@ final class ClaudeSessionsManager: ObservableObject {
             }
             receive(conn, buffer: buf)
         }
+    }
+
+    // MARK: Erişim denetimi
+
+    /// Creates the hook token on first start (32 random bytes, hex).
+    static func ensureHookToken() {
+        guard Defaults[.claudeHookToken].count < 32 else { return }
+        Defaults[.claudeHookToken] = makeToken()
+    }
+
+    /// Replaces the hook token. Hooks pick up the new value on their next event.
+    static func regenerateHookToken() {
+        Defaults[.claudeHookToken] = makeToken()
+    }
+
+    nonisolated private static func makeToken() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
+            for i in bytes.indices { bytes[i] = UInt8.random(in: 0...255) }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Returns an HTTP status line when the request must be refused, nil when it is allowed.
+    /// Browsers can reach 127.0.0.1 too (form posts, fetch, DNS rebinding), so:
+    /// - anything carrying browser-only headers (Origin, Sec-Fetch-*) is refused;
+    /// - Host must name the loopback address (stops DNS rebinding);
+    /// - POST bodies must be application/json (a page can't send that without a preflight);
+    /// - every endpoint needs the shared token in X-Notch-Token.
+    nonisolated static func authorize(_ req: HTTPRequest) -> String? {
+        let h = req.headers
+        if h["origin"] != nil || h["sec-fetch-site"] != nil || h["sec-fetch-mode"] != nil
+            || h["sec-fetch-dest"] != nil {
+            return "403 Forbidden"
+        }
+        guard let host = h["host"], isLoopbackHost(host) else { return "403 Forbidden" }
+        switch req.method {
+        case "GET", "POST": break
+        default: return "405 Method Not Allowed"
+        }
+        if req.method == "POST" {
+            let type = (h["content-type"] ?? "").split(separator: ";").first
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+            guard type == "application/json" else { return "415 Unsupported Media Type" }
+        }
+        let expected = Defaults[.claudeHookToken]
+        guard expected.count >= 32, let given = h["x-notch-token"],
+              constantTimeEqual(given, expected)
+        else { return "401 Unauthorized" }
+        return nil
+    }
+
+    nonisolated static func isLoopbackHost(_ host: String) -> Bool {
+        var name = host.lowercased()
+        if name.hasPrefix("[") {
+            // [::1]:port
+            guard let end = name.firstIndex(of: "]") else { return false }
+            name = String(name[name.index(after: name.startIndex)..<end])
+        } else if let colon = name.lastIndex(of: ":") {
+            name = String(name[..<colon])
+        }
+        return name == "127.0.0.1" || name == "localhost" || name == "::1"
+    }
+
+    nonisolated static func constantTimeEqual(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        var diff: UInt8 = 0
+        for i in 0..<x.count { diff |= x[i] ^ y[i] }
+        return diff == 0
     }
 
     nonisolated private static func respond(_ conn: NWConnection, status: String, body: Data = Data()) {
@@ -258,38 +338,6 @@ final class ClaudeSessionsManager: ObservableObject {
         return false
     }
 
-    /// Distinguishes Codex / ChatGPT desktop hooks (which share the Claude hook schema)
-    /// from Claude Code hooks. Checks transcript_path first so cross-agent delegation
-    /// can't misclassify a session via inherited environment variables.
-    private static func isCodexRequest(_ req: HTTPRequest, obj: [String: Any]) -> Bool {
-        if req.path.hasPrefix("/chatgpt") || req.path.hasPrefix("/codex") { return true }
-        if let transcript = obj["transcript_path"] as? String, !transcript.isEmpty {
-            if transcript.contains("/.codex/") { return true }
-            if transcript.contains("/.claude") { return false }
-        }
-        if obj["turn_id"] != nil || obj["workspace_roots"] != nil { return true }
-        if let model = (obj["model"] as? String)?.lowercased(), !model.isEmpty {
-            if model.hasPrefix("claude") { return false }
-            if model.hasPrefix("gpt-") || model.hasPrefix("codex")
-                || model.hasPrefix("o1") || model.hasPrefix("o3") || model.hasPrefix("o4") {
-                return true
-            }
-        }
-        if let cwd = obj["cwd"] as? String,
-           cwd.contains("/Documents/Codex/") || cwd.hasSuffix("/Documents/Codex") {
-            return true
-        }
-        if let host = req.headers["x-host-bundle"],
-           host == "com.openai.codex" || host == "com.openai.chat" {
-            return true
-        }
-        if let hint = req.headers["x-agent"]?.lowercased(),
-           hint == "chatgpt" || hint == "codex" {
-            return true
-        }
-        return false
-    }
-
     private func ingestClaude(_ req: HTTPRequest, holding conn: NWConnection? = nil) -> Bool {
         guard let obj = try? JSONSerialization.jsonObject(with: req.body) as? [String: Any],
               let sessionID = obj["session_id"] as? String,
@@ -299,13 +347,13 @@ final class ClaudeSessionsManager: ObservableObject {
 
         let cwd = obj["cwd"] as? String ?? ""
         let existing = sessions.first { $0.id == sessionID }
-        let detectedChatGPT = Self.isCodexRequest(req, obj: obj)
-        let isChatGPT = detectedChatGPT || (existing?.agent == .chatgpt && !((obj["transcript_path"] as? String)?.contains("/.claude") ?? false))
+        let isChatGPT = HookAgentClassifier.isChatGPT(
+            detected: HookAgentClassifier.isCodex(req, obj: obj),
+            existingIsChatGPT: existing?.agent == .chatgpt, obj: obj)
         let agent: ClaudeSession.Agent = isChatGPT ? .chatgpt : .claude
-        let configDir = req.headers["x-claude-config-dir"] ?? ""
-        let isWork = isChatGPT
-            ? (cwd.isEmpty ? (existing?.isWork ?? false) : cwd.hasPrefix("/Volumes/Work"))
-            : configDir.contains("claude-is")
+        let isWork = HookAgentClassifier.isWork(
+            isChatGPT: isChatGPT, cwd: cwd,
+            configDir: req.headers["x-claude-config-dir"] ?? "", existingIsWork: existing?.isWork)
         let rawHost = req.headers["x-host-bundle"].flatMap { $0.isEmpty ? nil : $0 }
         let host = rawHost ?? (isChatGPT ? "com.openai.codex" : nil)
 
@@ -734,38 +782,7 @@ final class ClaudeSessionsManager: ObservableObject {
     }
 }
 
-// MARK: - Basit HTTP ayrıştırıcı
-
-struct HTTPRequest {
-    let method: String
-    let path: String
-    let headers: [String: String]
-    let body: Data
-
-    /// Tam bir istek geldiyse döndürür, eksikse nil.
-    static func parse(_ data: Data) -> HTTPRequest? {
-        let sep = Data("\r\n\r\n".utf8)
-        guard let range = data.range(of: sep),
-              let head = String(data: data[..<range.lowerBound], encoding: .utf8)
-        else { return nil }
-        var lines = head.components(separatedBy: "\r\n")
-        let requestLine = lines.removeFirst().split(separator: " ")
-        guard requestLine.count >= 2 else { return nil }
-        var headers: [String: String] = [:]
-        for line in lines {
-            guard let colon = line.firstIndex(of: ":") else { continue }
-            let k = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
-            let v = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            headers[k] = v
-        }
-        let length = Int(headers["content-length"] ?? "0") ?? 0
-        let bodyStart = range.upperBound
-        guard data.count - bodyStart >= length else { return nil }
-        let body = data.subdata(in: bodyStart..<(bodyStart + length))
-        return HTTPRequest(method: String(requestLine[0]), path: String(requestLine[1]),
-                           headers: headers, body: body)
-    }
-}
+// HTTPRequest ve HookAgentClassifier: HookParsing.swift
 
 extension ClaudeSessionsManager {
     /// Screenshots only: replaces the session list and returns the previous one.

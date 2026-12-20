@@ -25405,6 +25405,36 @@
         }
       }
     },
+    "Allow" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin ver"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddet"
+          }
+        }
+      }
+    },
+    "Answer Claude Code permission requests from the notch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code izin isteklerini çentikten yanıtla"
+          }
+        }
+      }
+    },
     "Hide completely in full screen video" : {
       "localizations" : {
         "tr" : {
